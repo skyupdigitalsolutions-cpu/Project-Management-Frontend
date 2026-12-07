@@ -586,12 +586,25 @@ export default function AdminUsers() {
         await api.post('/auth/register', form)
         toast.success('User created')
       } else if (modal === 'edit') {
+        // Role is NOT accepted by PATCH /users/:id (backend strips it), so the
+        // Role dropdown in this form is persisted via the admin-only
+        // PATCH /users/:id/role endpoint — only when it actually changed.
         const { password, role, ...rest } = form
-        await api.patch(`/users/${target._id}`, rest)
-        toast.success('User profile updated')
+        const { data } = await api.patch(`/users/${target._id}`, rest)
+        let updated = data?.data
+
+        const roleChanged = !!role && role !== target.role
+        if (roleChanged) {
+          const r = await api.patch(`/users/${target._id}/role`, { role })
+          updated = r.data?.data ?? updated
+        }
+
+        toast.success(roleChanged ? `Profile updated — role changed to '${role}'` : 'User profile updated')
+        if (updated && drawerUser?._id === target._id) setDrawerUser(updated)
       } else if (modal === 'role') {
-        await api.patch(`/users/${target._id}/role`, { role: form.role })
-        toast.success('Role updated')
+        const { data } = await api.patch(`/users/${target._id}/role`, { role: form.role })
+        toast.success(data?.message || 'Role updated')
+        if (data?.data && drawerUser?._id === target._id) setDrawerUser(data.data)
       }
       setModal(null); load()
     } catch (e) {
