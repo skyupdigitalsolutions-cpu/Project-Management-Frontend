@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import api from '../../api/axios'
 import toast from 'react-hot-toast'
+import ProjectAssigneeSelect from '../../components/common/ProjectAssigneeSelect'
 import { format } from 'date-fns'
 import {
   PageHeader, StatCard, SearchInput, SelectInput, Modal, ConfirmModal,
@@ -24,7 +25,7 @@ const emptyForm  = { title:'', description:'', project_id:'', assigned_to:'', st
 const emptySubtask = { title:'', assigned_to:'', priority:'medium', due_date:'' }
 
 // ── Subtask Panel ─────────────────────────────────────────────────────────────
-function SubtaskPanel({ task, users, onRefresh }) {
+function SubtaskPanel({ task, users, projects = [], onRefresh }) {
   const [open,     setOpen]     = useState(false)
   const [form,     setForm]     = useState(emptySubtask)
   const [adding,   setAdding]   = useState(false)
@@ -117,14 +118,18 @@ function SubtaskPanel({ task, users, onRefresh }) {
               onKeyDown={e => e.key === 'Enter' && handleAddSubtask()}
             />
             <div className="flex gap-2">
-              <select
-                className="input text-xs py-1.5 flex-1"
-                value={form.assigned_to}
-                onChange={e => setForm(p => ({ ...p, assigned_to: e.target.value }))}
-              >
-                <option value="">Unassigned</option>
-                {users.map(u => <option key={u._id} value={u._id}>{u.name}</option>)}
-              </select>
+              <div className="flex-1 min-w-0">
+                {/* Only people relevant to this task's project */}
+                <ProjectAssigneeSelect
+                  compact
+                  className="input text-xs py-1.5 w-full"
+                  projectId={task.project_id?._id ?? task.project_id}
+                  projects={projects}
+                  users={users}
+                  value={form.assigned_to}
+                  onChange={v => setForm(p => ({ ...p, assigned_to: v }))}
+                />
+              </div>
               <select
                 className="input text-xs py-1.5 w-28"
                 value={form.priority}
@@ -331,6 +336,7 @@ export default function AdminTasks() {
                   <SubtaskPanel
                     task={expandedTask?._id === task._id ? task : null}
                     users={users}
+                    projects={projects}
                     onRefresh={load}
                   />
                   <button
@@ -380,20 +386,21 @@ export default function AdminTasks() {
           </FormField>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Project">
-              <select className="input" value={form.project_id} onChange={e => f('project_id', e.target.value)}>
+              {/* Changing the project clears the assignee — the list below depends on it */}
+              <select className="input" value={form.project_id} onChange={e => setForm(p => ({ ...p, project_id: e.target.value, assigned_to: '' }))}>
                 <option value="">Select project</option>
                 {projects.map(p => <option key={p._id} value={p._id}>{p.title}</option>)}
               </select>
             </FormField>
             <FormField label="Assign To">
-              <select className="input" value={form.assigned_to} onChange={e => f('assigned_to', e.target.value)}>
-                <option value="">Unassigned</option>
-                {/* Existing task whose assignee was deactivated: show who it is, but don't offer them for new picks */}
-                {target?.assigned_to?._id && !users.some(u => u._id === target.assigned_to._id) && (
-                  <option value={target.assigned_to._id} disabled>{target.assigned_to.name} (inactive)</option>
-                )}
-                {users.map(u => <option key={u._id} value={u._id}>{u.name}</option>)}
-              </select>
+              <ProjectAssigneeSelect
+                projectId={form.project_id}
+                projects={projects}
+                users={users}
+                value={form.assigned_to}
+                onChange={v => f('assigned_to', v)}
+                currentAssignee={target?.assigned_to}
+              />
             </FormField>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

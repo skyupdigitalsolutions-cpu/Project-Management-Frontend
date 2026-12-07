@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { Plus, Pencil, Trash2, RefreshCw, CheckSquare } from 'lucide-react'
 import api from '../../api/axios'
 import toast from 'react-hot-toast'
+import ProjectAssigneeSelect from '../../components/common/ProjectAssigneeSelect'
 import { format } from 'date-fns'
 import {
   PageHeader, SearchInput, SelectInput, Modal, ConfirmModal,
@@ -180,13 +181,18 @@ export default function ManagerTasks() {
         <div className="space-y-4">
           <FormField label="Title"><input className="input" value={form.title} onChange={e => f('title', e.target.value)} placeholder="Task title" /></FormField>
           <FormField label="Description"><textarea className="input resize-none" rows={2} value={form.description} onChange={e => f('description', e.target.value)} /></FormField>
-          <FormField label="Project"><SelectInput value={form.project_id} onChange={v => f('project_id', v)} placeholder="Select project" options={projects.map(p => ({ value:p._id, label:p.title }))} /></FormField>
-          <FormField label="Assign To"><SelectInput value={form.assigned_to} onChange={v => f('assigned_to', v)} placeholder="Select member" options={[
-            ...users.map(u => ({ value:u._id, label:`${u.name} (${u.role})` })),
-            // Existing task whose assignee was deactivated: keep them visible so the field doesn't look empty
-            ...(target?.assigned_to?._id && !users.some(u => u._id === target.assigned_to._id)
-              ? [{ value: target.assigned_to._id, label: `${target.assigned_to.name} (inactive)` }] : []),
-          ]} /></FormField>
+          <FormField label="Project"><SelectInput value={form.project_id} onChange={v => setForm(p => ({ ...p, project_id: v, assigned_to: '' }))} placeholder="Select project" options={projects.map(p => ({ value:p._id, label:p.title }))} /></FormField>
+          <FormField label="Assign To">
+            {/* Only people relevant to the selected project (team + matching departments) */}
+            <ProjectAssigneeSelect
+              projectId={form.project_id}
+              projects={projects}
+              users={users}
+              value={form.assigned_to}
+              onChange={v => f('assigned_to', v)}
+              currentAssignee={target?.assigned_to}
+            />
+          </FormField>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Status"><SelectInput value={form.status} onChange={v => f('status', v)} options={STATUSES.map(s => ({ value:s, label:s }))} /></FormField>
             <FormField label="Priority"><SelectInput value={form.priority} onChange={v => f('priority', v)} options={PRIORITIES.map(p => ({ value:p, label:p }))} /></FormField>

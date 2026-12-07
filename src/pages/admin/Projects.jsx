@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import api from '../../api/axios'
 import toast from 'react-hot-toast'
+import { departmentsForTypes, normDept } from '../../utils/projectTypeDepartments'
 import { format } from 'date-fns'
 import {
   PageHeader, StatCard, SearchInput, SelectInput, ConfirmModal,
@@ -61,37 +62,8 @@ const PROJECT_TYPES = [
   { value: 'gmb', label: 'GMB (Google My Business)' },
 ]
 
-// ─── Project type → departments ───────────────────────────────────────────────
-// Which employee departments are relevant for each project type. Used in the
-// Team & Tasks step so assign dropdowns, the team picker and auto-assign only
-// offer people from the matching departments (e.g. Website Development → IT).
-// Department names must match the ones used on the Users page. When several
-// project types are selected, the departments are combined.
-const PROJECT_TYPE_DEPARTMENTS = {
-  website_development:    ['IT', 'Web Design & Development'],
-  mobile_app:             ['IT', 'Web Design & Development'],
-  ui_ux_design:           ['IT', 'Web Design & Development', 'Graphic Design'],
-  automation:             ['IT'],
-  machine_learning:       ['IT'],
-  role_based_dashboards:  ['IT', 'Web Design & Development', 'Analytics & Reporting'],
-  social_media_marketing: ['Social Media Marketing', 'Digital Marketing', 'Content Marketing'],
-  seo:                    ['SEO', 'Digital Marketing'],
-  gmb:                    ['SEO', 'Digital Marketing'],
-  email_marketing:        ['Email Marketing', 'Digital Marketing'],
-  google_ads:             ['Performance Marketing', 'Digital Marketing'],
-  meta_ads:               ['Performance Marketing', 'Digital Marketing'],
-  graphic_design:         ['Graphic Design', 'Video & Creative Production'],
-  branding:               ['Graphic Design', 'Video & Creative Production', 'Content Marketing'],
-  video_editing:          ['Video & Creative Production'],
-}
-
-const normDept = (d = '') => String(d).toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim()
-
-function departmentsForTypes(types = []) {
-  const set = new Set()
-  types.forEach(t => (PROJECT_TYPE_DEPARTMENTS[t] || []).forEach(d => set.add(d)))
-  return [...set]
-}
+// Project type → departments mapping lives in utils/projectTypeDepartments.js
+// (shared with the task assign dropdowns).
 
 // ─── ID helpers ───────────────────────────────────────────────────────────────
 const uid = () => `${Date.now()}-${Math.floor(Math.random() * 1e6)}`
