@@ -1,6 +1,6 @@
 // new project management
 
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Plus, Pencil, Trash2, Eye, RefreshCw,
@@ -60,6 +60,38 @@ const PROJECT_TYPES = [
   { value: 'role_based_dashboards', label: 'Role Based Dashboards' },
   { value: 'gmb', label: 'GMB (Google My Business)' },
 ]
+
+// ─── Project type → departments ───────────────────────────────────────────────
+// Which employee departments are relevant for each project type. Used in the
+// Team & Tasks step so assign dropdowns, the team picker and auto-assign only
+// offer people from the matching departments (e.g. Website Development → IT).
+// Department names must match the ones used on the Users page. When several
+// project types are selected, the departments are combined.
+const PROJECT_TYPE_DEPARTMENTS = {
+  website_development:    ['IT', 'Web Design & Development'],
+  mobile_app:             ['IT', 'Web Design & Development'],
+  ui_ux_design:           ['IT', 'Web Design & Development', 'Graphic Design'],
+  automation:             ['IT'],
+  machine_learning:       ['IT'],
+  role_based_dashboards:  ['IT', 'Web Design & Development', 'Analytics & Reporting'],
+  social_media_marketing: ['Social Media Marketing', 'Digital Marketing', 'Content Marketing'],
+  seo:                    ['SEO', 'Digital Marketing'],
+  gmb:                    ['SEO', 'Digital Marketing'],
+  email_marketing:        ['Email Marketing', 'Digital Marketing'],
+  google_ads:             ['Performance Marketing', 'Digital Marketing'],
+  meta_ads:               ['Performance Marketing', 'Digital Marketing'],
+  graphic_design:         ['Graphic Design', 'Video & Creative Production'],
+  branding:               ['Graphic Design', 'Video & Creative Production', 'Content Marketing'],
+  video_editing:          ['Video & Creative Production'],
+}
+
+const normDept = (d = '') => String(d).toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim()
+
+function departmentsForTypes(types = []) {
+  const set = new Set()
+  types.forEach(t => (PROJECT_TYPE_DEPARTMENTS[t] || []).forEach(d => set.add(d)))
+  return [...set]
+}
 
 // ─── ID helpers ───────────────────────────────────────────────────────────────
 const uid = () => `${Date.now()}-${Math.floor(Math.random() * 1e6)}`
@@ -811,7 +843,7 @@ function TeamMemberPicker({ employees = [], selectedIds = [], onChange }) {
 }
 
 // ─── Template Auto-Generate Panel ─────────────────────────────────────────────
-function TemplateAutoGeneratePanel({ selectedTypes, onApplyTasks, assignments, projectStart, projectEnd, onApplyAutoAssign, employees = [], selectedTeamIds = [], onTeamChange }) {
+function TemplateAutoGeneratePanel({ selectedTypes, onApplyTasks, assignments, projectStart, projectEnd, onApplyAutoAssign, employees = [], eligibleIds = [], selectedTeamIds = [], onTeamChange }) {
   const [loading, setLoading] = useState(false)
   const [plan, setPlan] = useState(null)
   const [applied, setApplied] = useState(false)
@@ -955,7 +987,7 @@ function TemplateAutoGeneratePanel({ selectedTypes, onApplyTasks, assignments, p
                 projectStart={projectStart}
                 projectEnd={projectEnd}
                 onApply={onApplyAutoAssign}
-                restrictToIds={selectedTeamIds}
+                restrictToIds={selectedTeamIds.length > 0 ? selectedTeamIds : eligibleIds}
                 embedded
               />
             </div>
@@ -1270,13 +1302,58 @@ function TeamAndTasksStep({
   addTask, removeTask, updateTask,
   addSubTask, removeSubTask, updateSubTask,
   selectedProjectTypes, onApplyTemplateTasks, onApplyAutoAssign,
-  projectStart, projectEnd, employees,
+  projectStart, projectEnd, employees: allEmployees = [],
   selectedTeamIds, setSelectedTeamIds,
 }) {
+  const [showAllEmployees, setShowAllEmployees] = useState(false)
+
+  // Departments relevant to the selected project type(s)
+  const relevantDepts = useMemo(() => departmentsForTypes(selectedProjectTypes || []), [selectedProjectTypes])
+
+  // Employee pool offered everywhere in this step. Filtered to the relevant
+  // departments, but always keeps anyone already assigned / picked so an
+  // existing selection never silently disappears from its dropdown.
+  const { employees, relevantCount } = useMemo(() => {
+    if (!relevantDepts.length) return { employees: allEmployees, relevantCount: allEmployees.length }
+    const deptSet = new Set(relevantDepts.map(normDept))
+    const relevant = allEmployees.filter(e => deptSet.has(normDept(e.department)))
+    if (showAllEmployees) return { employees: allEmployees, relevantCount: relevant.length }
+
+    const keep = new Set(selectedTeamIds || [])
+    assignments.forEach(a => {
+      if (a.assignee_id) keep.add(a.assignee_id)
+      a.tasks.forEach(t => {
+        if (t.assignee_id) keep.add(t.assignee_id)
+        ;(t.subTasks || []).forEach(s => { if (s.assignee_id) keep.add(s.assignee_id) })
+      })
+    })
+    const relevantIds = new Set(relevant.map(e => e._id))
+    const extra = allEmployees.filter(e => keep.has(e._id) && !relevantIds.has(e._id))
+    return { employees: [...relevant, ...extra], relevantCount: relevant.length }
+  }, [allEmployees, relevantDepts, showAllEmployees, assignments, selectedTeamIds])
+
+  // Auto-assign only considers this pool (unless a specific team is picked)
+  const filtering = relevantDepts.length > 0 && !showAllEmployees
+  const eligibleIds = filtering ? employees.map(e => e._id) : []
+
   return (
     <div className="space-y-4">
       <SectionCard>
         <SectionHeader icon={Users} title="Team & Tasks" subtitle="Choose how to assign work for this project" />
+        {relevantDepts.length > 0 && (
+          <div className="mx-5 mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-blue-50 border border-blue-100">
+            <p className="text-xs text-blue-700">
+              {showAllEmployees
+                ? <>Showing <b>all {allEmployees.length}</b> employees</>
+                : <>Showing <b>{relevantCount}</b> employee{relevantCount !== 1 ? 's' : ''} from <b>{relevantDepts.join(', ')}</b> based on project type</>}
+              {!showAllEmployees && relevantCount === 0 && <span className="text-amber-600"> — nobody found in these departments, turn on "Show all employees"</span>}
+            </p>
+            <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none whitespace-nowrap">
+              <input type="checkbox" checked={showAllEmployees} onChange={e => setShowAllEmployees(e.target.checked)} className="w-3.5 h-3.5 accent-blue-500" />
+              Show all employees
+            </label>
+          </div>
+        )}
         <div className="p-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {ASSIGN_MODES.map(m => {
@@ -1307,6 +1384,7 @@ function TeamAndTasksStep({
         projectEnd={projectEnd}
         onApplyAutoAssign={onApplyAutoAssign}
         employees={employees}
+        eligibleIds={eligibleIds}
         selectedTeamIds={selectedTeamIds}
         onTeamChange={setSelectedTeamIds}
       />}
