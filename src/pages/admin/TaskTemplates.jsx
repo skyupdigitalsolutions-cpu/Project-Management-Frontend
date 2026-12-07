@@ -263,8 +263,8 @@ export default function TaskTemplates() {
 
   // ── Load employees (for per-task pre-assignment + CSV assignee matching) ─────
   useEffect(() => {
-    api.get('/users?role=employee&limit=500')
-      .then((r) => setEmployees(r.data.data || []))
+    api.get('/users?role=employee&active=true&limit=500')
+      .then((r) => setEmployees((r.data.data || []).filter(u => u && u.status !== 'inactive')))
       .catch(() => {/* non-fatal; picker just shows "role fallback" */})
   }, [])
 

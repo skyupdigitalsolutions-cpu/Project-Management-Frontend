@@ -173,12 +173,12 @@ export default function CreateProject({ editMode = false }) {
   // Load managers, employees, clients
   useEffect(() => {
     Promise.all([
-      api.get('/users?role=manager&limit=100'),
-      api.get('/users?role=employee&limit=100'),
+      api.get('/users?role=manager&active=true&limit=500'),
+      api.get('/users?role=employee&active=true&limit=500'),
       api.get('/clients'),
     ]).then(([m, e, cl]) => {
-      setManagers(m.data.data ?? [])
-      setEmployees(e.data.data ?? [])
+      setManagers((m.data.data ?? []).filter(u => u && u.status !== 'inactive'))
+      setEmployees((e.data.data ?? []).filter(u => u && u.status !== 'inactive'))
       setClientList(cl.data.data ?? [])
     }).catch(() => toast.error('Failed to load form data'))
     .finally(() => setClientsLoading(false))

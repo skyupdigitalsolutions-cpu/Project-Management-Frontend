@@ -171,12 +171,14 @@ export default function AdminTasks() {
         api.get('/tasks', { params }),
         api.get('/tasks/stats'),
         api.get('/projects'),
-        api.get('/users'),
+        // Assignable people only (no deactivated users). limit=500 because
+        // /users returns just 20 by default.
+        api.get('/users', { params: { active: true, limit: 500 } }),
       ])
       setTasks(t.data.data ?? [])
       setStats(s.data.data)
       setProjects(p.data.data ?? [])
-      setUsers(u.data.data ?? [])
+      setUsers((u.data.data ?? []).filter(u => u && u.status !== 'inactive'))
     } catch { toast.error('Failed to load tasks') }
     finally { setLoading(false) }
   }, [statusF, priF, projF])
@@ -386,6 +388,10 @@ export default function AdminTasks() {
             <FormField label="Assign To">
               <select className="input" value={form.assigned_to} onChange={e => f('assigned_to', e.target.value)}>
                 <option value="">Unassigned</option>
+                {/* Existing task whose assignee was deactivated: show who it is, but don't offer them for new picks */}
+                {target?.assigned_to?._id && !users.some(u => u._id === target.assigned_to._id) && (
+                  <option value={target.assigned_to._id} disabled>{target.assigned_to.name} (inactive)</option>
+                )}
                 {users.map(u => <option key={u._id} value={u._id}>{u.name}</option>)}
               </select>
             </FormField>

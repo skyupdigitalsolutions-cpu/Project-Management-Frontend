@@ -1013,13 +1013,13 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
   useEffect(() => {
     setLoading(true)
     Promise.all([
-      api.get('/users?role=employee&limit=500'),
-      api.get('/users?role=manager&limit=500'),
+      api.get('/users?role=employee&active=true&limit=500'),
+      api.get('/users?role=manager&active=true&limit=500'),
       api.get('/assignments/workload').catch(() => ({ data: { data: {} } })),
     ]).then(([eRes, mRes, wRes]) => {
       const pool = [...(eRes.data.data || []), ...(mRes.data.data || [])]
       const seen = new Set()
-      setAllPool(pool.filter(u => u && !seen.has(u._id) && seen.add(u._id)))
+      setAllPool(pool.filter(u => u && u.status !== 'inactive' && !seen.has(u._id) && seen.add(u._id)))
       setWorkloads(wRes.data?.data || {})
     }).catch(() => toast.error('Failed to load employee data'))
       .finally(() => setLoading(false))
@@ -1574,7 +1574,7 @@ export default function AdminProjects() {
   }, [statusF, priF, debouncedSearch])
 
   useEffect(() => { load() }, [load])
-  useEffect(() => { api.get('/users?role=manager&limit=500').then(r => setManagers(r.data.data || [])).catch(console.error) }, [])
+  useEffect(() => { api.get('/users?role=manager&active=true&limit=500').then(r => setManagers((r.data.data || []).filter(u => u && u.status !== 'inactive'))).catch(console.error) }, [])
 
   useEffect(() => {
     if (view !== 'create') return
@@ -1583,14 +1583,14 @@ export default function AdminProjects() {
     // limit=500 because the /users API returns only 20 by default.
     Promise.all([
       api.get('/clients'),
-      api.get('/users?role=employee&limit=500'),
-      api.get('/users?role=manager&limit=500'),
+      api.get('/users?role=employee&active=true&limit=500'),
+      api.get('/users?role=manager&active=true&limit=500'),
     ])
       .then(([cRes, eRes, mRes]) => {
         setClients(cRes.data.data ?? [])
         const pool = [...(eRes.data.data || []), ...(mRes.data.data || [])]
         const seen = new Set()
-        setEmployees(pool.filter(u => u && !seen.has(u._id) && seen.add(u._id)))
+        setEmployees(pool.filter(u => u && u.status !== 'inactive' && !seen.has(u._id) && seen.add(u._id)))
       })
       .catch(() => toast.error('Failed to load clients or users'))
       .finally(() => setClientsLoading(false))

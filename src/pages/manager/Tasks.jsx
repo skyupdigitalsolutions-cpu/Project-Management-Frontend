@@ -39,12 +39,14 @@ export default function ManagerTasks() {
         api.get('/tasks', { params }),
         api.get('/tasks/stats'),
         api.get('/projects'),
-        api.get('/users'),
+        // Assignable people only (no deactivated users). limit=500 because
+        // /users returns just 20 by default.
+        api.get('/users', { params: { active: true, limit: 500 } }),
       ])
       setTasks(t.data.data ?? [])
       setStats(s.data.data)
       setProjects(p.data.data ?? [])
-      setUsers(u.data.data ?? [])
+      setUsers((u.data.data ?? []).filter(u => u && u.status !== 'inactive'))
     } catch { toast.error('Failed') }
     finally { setLoading(false) }
   }, [statusF, priF, projF])
@@ -179,7 +181,12 @@ export default function ManagerTasks() {
           <FormField label="Title"><input className="input" value={form.title} onChange={e => f('title', e.target.value)} placeholder="Task title" /></FormField>
           <FormField label="Description"><textarea className="input resize-none" rows={2} value={form.description} onChange={e => f('description', e.target.value)} /></FormField>
           <FormField label="Project"><SelectInput value={form.project_id} onChange={v => f('project_id', v)} placeholder="Select project" options={projects.map(p => ({ value:p._id, label:p.title }))} /></FormField>
-          <FormField label="Assign To"><SelectInput value={form.assigned_to} onChange={v => f('assigned_to', v)} placeholder="Select member" options={users.map(u => ({ value:u._id, label:`${u.name} (${u.role})` }))} /></FormField>
+          <FormField label="Assign To"><SelectInput value={form.assigned_to} onChange={v => f('assigned_to', v)} placeholder="Select member" options={[
+            ...users.map(u => ({ value:u._id, label:`${u.name} (${u.role})` })),
+            // Existing task whose assignee was deactivated: keep them visible so the field doesn't look empty
+            ...(target?.assigned_to?._id && !users.some(u => u._id === target.assigned_to._id)
+              ? [{ value: target.assigned_to._id, label: `${target.assigned_to.name} (inactive)` }] : []),
+          ]} /></FormField>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Status"><SelectInput value={form.status} onChange={v => f('status', v)} options={STATUSES.map(s => ({ value:s, label:s }))} /></FormField>
             <FormField label="Priority"><SelectInput value={form.priority} onChange={v => f('priority', v)} options={PRIORITIES.map(p => ({ value:p, label:p }))} /></FormField>
