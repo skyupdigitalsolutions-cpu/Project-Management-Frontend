@@ -21,6 +21,7 @@ import {
 import api from '../../api/axios'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
+import { TaskTime } from '../common/TaskTime'
 
 // ── Status options ────────────────────────────────────────────────────────────
 const STATUSES = ['todo', 'in-progress', 'completed', 'on-hold', 'blocked', 'unassigned', 'cancelled']
@@ -192,7 +193,7 @@ export default function ExcelTaskTable({ projectId, tasks: externalTasks, onTask
           <table className="min-w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
-                {['Task / Subtask','Module','Role & Dept','Priority','Status','Assigned To','Due Date',''].map(h => (
+                {['Task / Subtask','Module','Role & Dept','Priority','Status','Time','Assigned To','Due Date',''].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">
                     {h}
                   </th>
@@ -276,6 +277,19 @@ export default function ExcelTaskTable({ projectId, tasks: externalTasks, onTask
                           {task.status}
                         </span>
                       )}
+                    </td>
+
+                    {/* Time taken / hold time and reason */}
+                    <td className="px-4 py-3 min-w-[170px]">
+                      {isEditing && editValues.status === 'on-hold' && task.status !== 'on-hold' ? (
+                        <input
+                          value={editValues.hold_reason ?? ''}
+                          maxLength={500}
+                          onChange={e => setEditValues(v => ({ ...v, hold_reason: e.target.value }))}
+                          placeholder="Reason for hold *"
+                          className="input py-1 text-xs w-full"
+                        />
+                      ) : <TaskTime task={task} />}
                     </td>
 
                     {/* Assigned To */}

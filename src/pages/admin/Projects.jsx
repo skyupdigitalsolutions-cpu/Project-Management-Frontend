@@ -471,37 +471,37 @@ function ProjectInfoStep({ project, updateProject, managers, docFile, setDocFile
         <Field label="Description" required>
           <textarea value={project.description} onChange={e => updateProject('description', e.target.value)} rows={3} placeholder="Brief project overview..." className={inputCls} style={inputStyle} />
         </Field>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Project Type" required>
-            <div className="rounded-lg p-3 flex flex-wrap gap-x-4 gap-y-2 bg-white border border-gray-200">
-              {PROJECT_TYPES.map(pt => {
-                const checked = project.project_types?.includes(pt.value) ?? false
-                return (
-                  <label key={pt.value} className="flex items-center gap-2 cursor-pointer select-none">
-                    <span className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0 transition-all"
-                      style={{ backgroundColor: checked ? T.accent : 'rgba(0,0,0,0.05)', border: checked ? `1px solid ${T.accent}` : '1px solid rgba(0,0,0,0.2)' }}>
-                      {checked && <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3.5 6L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-                    </span>
-                    <input type="checkbox" className="sr-only" checked={checked}
-                      onChange={e => { const cur = project.project_types || []; updateProject('project_types', e.target.checked ? [...cur, pt.value] : cur.filter(v => v !== pt.value)) }} />
-                    <span className={`text-xs ${checked ? 'text-gray-900' : 'text-gray-500'}`}>{pt.label}</span>
-                  </label>
-                )
-              })}
-            </div>
-          </Field>
+        <Field label="Project Type" required>
+          <div className="rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 bg-white border border-gray-200">
+            {PROJECT_TYPES.map(pt => {
+              const checked = project.project_types?.includes(pt.value) ?? false
+              return (
+                <label key={pt.value} className="flex items-center gap-2 cursor-pointer select-none">
+                  <span className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0 transition-all"
+                    style={{ backgroundColor: checked ? T.accent : 'rgba(0,0,0,0.05)', border: checked ? `1px solid ${T.accent}` : '1px solid rgba(0,0,0,0.2)' }}>
+                    {checked && <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3.5 6L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                  </span>
+                  <input type="checkbox" className="sr-only" checked={checked}
+                    onChange={e => { const cur = project.project_types || []; updateProject('project_types', e.target.checked ? [...cur, pt.value] : cur.filter(v => v !== pt.value)) }} />
+                  <span className={`text-xs ${checked ? 'text-gray-900' : 'text-gray-500'}`}>{pt.label}</span>
+                </label>
+              )
+            })}
+          </div>
+        </Field>
+        <div className="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] gap-4">
           <Field label="Priority" required>
             <select value={project.priority} onChange={e => updateProject('priority', e.target.value)} className={inputCls} style={inputStyle}>
               {PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
             </select>
           </Field>
+          <Field label="Assign Manager" required>
+            <select value={project.manager_id} onChange={e => updateProject('manager_id', e.target.value)} className={inputCls} style={inputStyle}>
+              <option value="">— Select a manager —</option>
+              {managers.map(m => <option key={m._id} value={m._id}>{m.name} ({m.designation})</option>)}
+            </select>
+          </Field>
         </div>
-        <Field label="Assign Manager" required>
-          <select value={project.manager_id} onChange={e => updateProject('manager_id', e.target.value)} className={inputCls} style={inputStyle}>
-            <option value="">— Select a manager —</option>
-            {managers.map(m => <option key={m._id} value={m._id}>{m.name} ({m.designation})</option>)}
-          </select>
-        </Field>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Start Date" required>
             <input type="date" value={project.start_date} onChange={e => updateProject('start_date', e.target.value)} className={inputCls} style={inputStyle} />

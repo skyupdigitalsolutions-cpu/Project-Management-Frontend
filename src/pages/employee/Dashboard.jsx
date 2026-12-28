@@ -9,6 +9,7 @@ import {
 import api, { fetchMyLeaves } from '../../api/axios'
 import toast from 'react-hot-toast'
 import { StatCard, Spinner, StatusBadge, PriorityBadge } from '../../components/common/UI'
+import { TaskTime } from '../../components/common/TaskTime'
 import { useAuth } from '../../context/AuthContext'
 import { format, parseISO } from 'date-fns'
 
@@ -557,6 +558,7 @@ export default function EmployeeDashboard() {
                             {t.due_date ? ` Due ${format(new Date(t.due_date), 'MMM d')}` : ''}
                           </span>
                         </p>
+                        <TaskTime task={t} className="mt-1" />
                       </div>
                     </div>
 

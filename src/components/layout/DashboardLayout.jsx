@@ -2,9 +2,9 @@ import { useState, useEffect, useCallback } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import {
-  LayoutDashboard, Users, FolderKanban, MonitorSmartphone, CheckSquare, Clock,
+  LayoutDashboard, Users, FolderKanban, CheckSquare, Clock,
   Bell, LogOut, Menu, X, User, UserCheck, Video, ClipboardList,
-  GitBranch, ChevronLeft, ChevronRight, LayoutTemplate, MessageCircle, Mail, TrendingUp
+  GitBranch, ChevronLeft, ChevronRight, LayoutTemplate, MessageCircle, Mail
 } from 'lucide-react'
 import NotificationBell from '../common/NotificationBell'
 import EmailComposer from '../common/EmailComposer'
@@ -24,7 +24,6 @@ const NAV = {
     { to: '/admin/notifications', label: 'Notifications',      icon: Bell },
     { to: '/admin/daily-reports', label: 'Daily Reports',      icon: ClipboardList },
     { to: '/admin/workflow',      label: 'Workflow Dashboard', icon: GitBranch },
-    { to: '/admin/tracker',       label: 'Productivity',       icon: MonitorSmartphone },
   ],
   manager: [
     { to: '/manager',                label: 'Dashboard',     icon: LayoutDashboard, end: true },
@@ -45,7 +44,6 @@ const NAV = {
     { to: '/employee/meetings',      label: 'Meetings',     icon: Video, meetingBadge: true },
     { to: '/employee/mail',          label: 'Mail',         icon: Mail },
     { to: '/employee/daily-report',  label: 'Daily Report', icon: ClipboardList },
-    { to: '/employee/productivity',  label: 'My Productivity', icon: TrendingUp },
     { to: '/employee/team-chat',     label: 'Team Chat',    icon: MessageCircle },
   ],
 }

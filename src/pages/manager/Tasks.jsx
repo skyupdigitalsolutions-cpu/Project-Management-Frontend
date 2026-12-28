@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { Fragment, useEffect, useState, useCallback } from 'react'
 import { Plus, Pencil, Trash2, RefreshCw, CheckSquare } from 'lucide-react'
 import api from '../../api/axios'
 import toast from 'react-hot-toast'
@@ -8,12 +8,16 @@ import {
   PageHeader, SearchInput, SelectInput, Modal, ConfirmModal,
   FormField, StatusBadge, PriorityBadge, Spinner, EmptyState, StatCard
 } from '../../components/common/UI'
+import { TaskTime, TaskTimeDetails, TaskActions } from '../../components/common/TaskTime'
+import { useAuth } from '../../context/AuthContext'
 
 const STATUSES   = ['todo','in-progress','completed','on-hold','cancelled']
 const PRIORITIES = ['low','medium','high','critical']
 const emptyForm  = { title:'', description:'', project_id:'', assigned_to:'', status:'todo', priority:'medium', due_date:'' }
 
 export default function ManagerTasks() {
+  const { user } = useAuth()
+  const [openTask, setOpenTask] = useState(null)   // row showing its time details
   const [tasks,    setTasks]    = useState([])
   const [stats,    setStats]    = useState(null)
   const [projects, setProjects] = useState([])
@@ -67,6 +71,9 @@ export default function ManagerTasks() {
   }
 
   const handleSave = async () => {
+    if (form.status === 'on-hold' && target?.status !== 'on-hold' && !form.hold_reason?.trim()) {
+      toast.error('Please enter a reason for the hold'); return
+    }
     setSaving(true)
     try {
       if (target) await api.patch(`/tasks/${target._id}`, form)
@@ -100,9 +107,9 @@ export default function ManagerTasks() {
       {stats && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard label="Total"       value={s.total}               icon={CheckSquare} color="primary" />
-          <StatCard label="In Progress" value={s['in-progress'] ?? 0} icon={CheckSquare} color="amber" />
-          <StatCard label="Completed"   value={s.completed ?? 0}      icon={CheckSquare} color="emerald" />
-          <StatCard label="On Hold"     value={s['on-hold'] ?? 0}     icon={CheckSquare} color="red" />
+          <StatCard label="In Progress" value={s.by_status?.['in-progress'] ?? 0} icon={CheckSquare} color="amber" />
+          <StatCard label="Completed"   value={s.by_status?.completed ?? 0}      icon={CheckSquare} color="emerald" />
+          <StatCard label="On Hold"     value={s.by_status?.['on-hold'] ?? 0}     icon={CheckSquare} color="red" />
         </div>
       )}
 
@@ -118,20 +125,22 @@ export default function ManagerTasks() {
           <table className="w-full">
             <thead className="bg-gray-100/50">
               <tr>
-                {['Task','Project','Assigned To','Priority','Status','Due Date','Actions'].map(h => (
+                {['Task','Project','Assigned To','Priority','Status','Time','Due Date','Actions'].map(h => (
                   <th key={h} className="table-header text-left">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={7} className="py-16 text-center"><Spinner/></td></tr>
+                <tr><td colSpan={8} className="py-16 text-center"><Spinner/></td></tr>
               ) : tasks.length === 0 ? (
-                <tr><td colSpan={7}><EmptyState icon={CheckSquare} title="No tasks found" /></td></tr>
+                <tr><td colSpan={8}><EmptyState icon={CheckSquare} title="No tasks found" /></td></tr>
               ) : tasks.map(t => {
                 const overdue = t.due_date && new Date(t.due_date) < new Date() && t.status !== 'completed'
+                const isMine = (t.assigned_to?._id ?? t.assigned_to) === user?._id
                 return (
-                  <tr key={t._id} className="hover:bg-white/[0.02] transition-colors">
+                  <Fragment key={t._id}>
+                  <tr className="hover:bg-white/[0.02] transition-colors">
                     <td className="table-cell">
                       <p className="font-medium text-gray-800 text-sm line-clamp-1">{t.title}</p>
                     </td>
@@ -145,7 +154,28 @@ export default function ManagerTasks() {
                       </div>
                     </td>
                     <td className="table-cell"><PriorityBadge priority={t.priority}/></td>
-                    <td className="table-cell"><StatusBadge status={t.status}/></td>
+                    <td className="table-cell">
+                      <StatusBadge status={t.status}/>
+                      {/* Tasks assigned to the manager are worked from here */}
+                      {isMine && t.status !== 'cancelled' && (
+                        <div className="mt-2">
+                          <TaskActions
+                            task={t}
+                            disabled={t.is_locked || t.status === 'blocked'}
+                            title={t.is_locked ? t.lock_reason : undefined}
+                            onChange={load}
+                          />
+                        </div>
+                      )}
+                    </td>
+                    <td className="table-cell min-w-[180px] max-w-[260px]">
+                      <TaskTime task={t} />
+                      {(t.started_at || t.hold_logs?.length > 0) && (
+                        <button onClick={() => setOpenTask(openTask === t._id ? null : t._id)} className="mt-1 text-xs text-primary hover:underline">
+                          {openTask === t._id ? 'Hide details' : 'View details'}
+                        </button>
+                      )}
+                    </td>
                     <td className="table-cell">
                       <span className={`text-[16px] font-mono ${overdue ? 'text-red-400' : 'text-neutral'}`}>
                         {t.due_date ? format(new Date(t.due_date), 'dd MMM yyyy') : '—'}
@@ -159,6 +189,10 @@ export default function ManagerTasks() {
                       </div>
                     </td>
                   </tr>
+                  {openTask === t._id && (
+                    <tr><td colSpan={8} className="px-4 pb-4"><TaskTimeDetails task={t} /></td></tr>
+                  )}
+                  </Fragment>
                 )
               })}
             </tbody>
@@ -197,6 +231,11 @@ export default function ManagerTasks() {
             <FormField label="Status"><SelectInput value={form.status} onChange={v => f('status', v)} options={STATUSES.map(s => ({ value:s, label:s }))} /></FormField>
             <FormField label="Priority"><SelectInput value={form.priority} onChange={v => f('priority', v)} options={PRIORITIES.map(p => ({ value:p, label:p }))} /></FormField>
           </div>
+          {form.status === 'on-hold' && target?.status !== 'on-hold' && (
+            <FormField label="Reason for hold *">
+              <input className="input" maxLength={500} value={form.hold_reason ?? ''} onChange={e => f('hold_reason', e.target.value)} placeholder="Why is this task on hold?" />
+            </FormField>
+          )}
           <FormField label="Due Date"><input className="input" type="date" value={form.due_date} onChange={e => f('due_date', e.target.value)} /></FormField>
         </div>
       </Modal>

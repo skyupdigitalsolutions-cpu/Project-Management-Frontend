@@ -6,6 +6,7 @@ import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import ExcelUpload    from '../../components/excel/ExcelUpload'
 import ExcelTaskTable from '../../components/excel/ExcelTaskTable'
+import { TaskTime } from '../../components/common/TaskTime'
 import {
   ArrowLeft, Users, CheckSquare, Clock, Calendar, Building2,
   ChevronDown, ChevronRight, Mail, Phone, Globe, DollarSign, Check,
@@ -450,6 +451,7 @@ function AssignmentDetail({ assignmentId }) {
                     )}
                     {t.estimated_hours && <span><Clock size={10} className="inline mr-0.5" />{t.estimated_hours}h</span>}
                   </div>
+                  <TaskTime task={t} className="mt-1.5 ml-3.5" />
                 </div>
               )
             })}

@@ -18,6 +18,7 @@ import {
   PageHeader, StatCard, SearchInput, SelectInput, Modal, ConfirmModal,
   FormField, StatusBadge, PriorityBadge, Spinner, EmptyState
 } from '../../components/common/UI'
+import { TaskTime, TaskTimeDetails, HoldReasonModal } from '../../components/common/TaskTime'
 
 const STATUSES   = ['todo','in-progress','completed','on-hold','cancelled','blocked','unassigned']
 const PRIORITIES = ['low','medium','high','critical']
@@ -164,6 +165,7 @@ export default function AdminTasks() {
   const [saving,   setSaving]   = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [expandedTask, setExpandedTask] = useState(null)
+  const [holdTask, setHoldTask] = useState(null)   // waiting for a hold reason
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -203,6 +205,9 @@ export default function AdminTasks() {
   }
 
   const handleSave = async () => {
+    if (form.status === 'on-hold' && target?.status !== 'on-hold' && !form.hold_reason?.trim()) {
+      toast.error('Please enter a reason for the hold'); return
+    }
     setSaving(true)
     try {
       if (target) await api.patch(`/tasks/${target._id}`, form)
@@ -222,12 +227,21 @@ export default function AdminTasks() {
     finally { setDeleting(false) }
   }
 
-  const handleQuickStatus = async (task, status) => {
+  const saveStatus = async (task, status, hold_reason) => {
     try {
-      await api.patch(`/tasks/${task._id}/status`, { status })
+      await api.patch(`/tasks/${task._id}/status`, { status, hold_reason })
       toast.success(`Marked as ${status}`)
+      setHoldTask(null)
       load()
-    } catch (e) { toast.error(e.response?.data?.message || 'Update failed') }
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'Update failed')
+      throw e
+    }
+  }
+
+  const handleQuickStatus = (task, status) => {
+    if (status === 'on-hold') { setHoldTask(task); return }
+    saveStatus(task, status).catch(() => {})
   }
 
   const f = (k, v) => setForm(p => ({ ...p, [k]: v }))
@@ -319,6 +333,12 @@ export default function AdminTasks() {
                     {task.project_id?.title && <span>📁 {task.project_id.title}</span>}
                     {task.assigned_to?.name && <span>👤 {task.assigned_to.name}</span>}
                     {task.due_date && <span>📅 {format(new Date(task.due_date), 'dd MMM yyyy')}</span>}
+                  </div>
+
+                  {/* Time taken, hold time and reasons */}
+                  <div className="mt-2 space-y-2">
+                    <TaskTime task={task} />
+                    <TaskTimeDetails task={task} />
                   </div>
 
                   {/* Quick status selector */}
@@ -418,8 +438,21 @@ export default function AdminTasks() {
               <input className="input" type="date" value={form.due_date} onChange={e => f('due_date', e.target.value)} />
             </FormField>
           </div>
+          {form.status === 'on-hold' && target?.status !== 'on-hold' && (
+            <FormField label="Reason for hold *">
+              <input className="input" maxLength={500} value={form.hold_reason ?? ''} onChange={e => f('hold_reason', e.target.value)} placeholder="Why is this task on hold?" />
+            </FormField>
+          )}
         </div>
       </Modal>
+
+      {holdTask && (
+        <HoldReasonModal
+          task={holdTask}
+          onClose={() => setHoldTask(null)}
+          onSubmit={(reason) => saveStatus(holdTask, 'on-hold', reason)}
+        />
+      )}
 
       {/* Delete Confirm */}
       <ConfirmModal

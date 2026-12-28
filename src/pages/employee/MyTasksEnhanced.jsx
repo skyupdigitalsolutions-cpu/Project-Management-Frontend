@@ -11,6 +11,7 @@ import {
   PageHeader, SelectInput, StatusBadge, PriorityBadge,
   Spinner, EmptyState, StatCard
 } from '../../components/common/UI'
+import { TaskTime, TaskTimeDetails, TaskActions } from '../../components/common/TaskTime'
 
 const STATUSES = ['todo', 'in-progress', 'completed', 'on-hold', 'cancelled']
 
@@ -174,7 +175,6 @@ export default function EmployeeMyTasksEnhanced() {
   const [tasks,      setTasks]      = useState([])
   const [loading,    setLoading]    = useState(true)
   const [statusF,    setStatusF]    = useState('')
-  const [updating,   setUpdating]   = useState(null)
   const [expanded,   setExpanded]   = useState(null)
   const [permModal,  setPermModal]  = useState(null)
   const [docLoading, setDocLoading] = useState(null)
@@ -193,23 +193,8 @@ export default function EmployeeMyTasksEnhanced() {
 
   useEffect(() => { load() }, [load])
 
-  const updateStatus = async (taskId, newStatus) => {
-    const task = tasks.find(t => t._id === taskId)
-    if (task?.is_locked) {
-      toast.error(task.lock_reason || 'This task is locked until earlier phases are completed.'); return
-    }
-    if (task?.requires_permission && task.permission_status !== 'granted' && newStatus !== task.status) {
-      toast.error('This task is blocked. Request permission from admin first.'); return
-    }
-    setUpdating(taskId)
-    try {
-      await api.patch(`/tasks/${taskId}`, { status: newStatus })
-      toast.success('Status updated')
-      setTasks(prev => prev.map(t => t._id === taskId ? { ...t, status: newStatus } : t))
-    } catch (e) {
-      toast.error(e.response?.data?.message || 'Failed to update')
-    } finally { setUpdating(null) }
-  }
+  const applyChange = (taskId, fields) =>
+    setTasks(prev => prev.map(t => t._id === taskId ? { ...t, ...fields } : t))
 
   const openDocument = async (taskId, projectId) => {
     setDocLoading(taskId)
@@ -328,6 +313,9 @@ export default function EmployeeMyTasksEnhanced() {
                     )}
                   </div>
 
+                  {/* Time taken / hold time and reason */}
+                  <TaskTime task={t} className="pl-4" />
+
                   {/* Row 3: controls */}
                   <div className="flex items-center gap-2 flex-wrap pl-4">
                     {needsPerm && t.permission_status !== 'pending' && (
@@ -340,25 +328,13 @@ export default function EmployeeMyTasksEnhanced() {
                       </button>
                     )}
 
-                    <div className="relative">
-                      <select
-                        value={t.status}
-                        onChange={e => updateStatus(t._id, e.target.value)}
-                        disabled={updating === t._id || isBlocked || t.is_locked}
-                        title={t.is_locked ? (t.lock_reason || 'Locked until earlier phases are completed') : (isBlocked ? 'Task is blocked — get permission first' : undefined)}
-                        className="text-[16px] py-1.5 pl-2 pr-7 w-32 appearance-none cursor-pointer rounded-lg
-                                   border border-gray-200 bg-white text-gray-700 outline-none
-                                   focus:border-primary focus:ring-1 focus:ring-primary
-                                   disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                      >
-                        {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                      {updating === t._id && (
-                        <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-white/80">
-                          <div className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                        </div>
-                      )}
-                    </div>
+                    <StatusBadge status={t.status} />
+                    <TaskActions
+                      task={t}
+                      onChange={fields => applyChange(t._id, fields)}
+                      disabled={isBlocked || t.is_locked}
+                      title={t.is_locked ? (t.lock_reason || 'Locked until earlier phases are completed') : (isBlocked ? 'Task is blocked — get permission first' : undefined)}
+                    />
 
                     <button
                       onClick={() => setExpanded(isOpen ? null : t._id)}
@@ -372,6 +348,8 @@ export default function EmployeeMyTasksEnhanced() {
                 {/* Expanded panel */}
                 {isOpen && (
                   <div className="px-4 pb-4 border-t border-gray-100 space-y-3 pt-3">
+                    <TaskTimeDetails task={t} />
+
                     {t.requires_permission && (
                       <PermissionStatusBanner task={t} onRequestClick={() => setPermModal(t)} />
                     )}
@@ -407,13 +385,13 @@ export default function EmployeeMyTasksEnhanced() {
                     <div className="flex flex-wrap gap-4">
                       {t.start_date && (
                         <div className="flex items-center gap-1.5 text-[16px] text-neutral">
-                          <Calendar size={11} />Start:
+                          <Calendar size={11} />Planned start:
                           <span className="text-gray-700 ml-1">{format(new Date(t.start_date), 'MMM d, yyyy')}</span>
                         </div>
                       )}
                       {t.end_date && (
                         <div className="flex items-center gap-1.5 text-[16px] text-neutral">
-                          <Clock size={11} />End:
+                          <Clock size={11} />Planned end:
                           <span className="text-gray-700 ml-1">{format(new Date(t.end_date), 'MMM d, yyyy')}</span>
                         </div>
                       )}
