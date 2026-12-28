@@ -480,7 +480,7 @@ function ProjectInfoStep({ project, updateProject, managers, docFile, setDocFile
                 {PROJECT_TYPES.map(pt => {
                   const checked = project.project_types?.includes(pt.value) ?? false
                   return (
-                    <label key={pt.value} className="flex items-center gap-2 cursor-pointer select-none">
+                    <label key={pt.value} className="relative flex items-center gap-2 cursor-pointer select-none">
                       <span className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0 transition-all"
                         style={{ backgroundColor: checked ? T.accent : 'rgba(0,0,0,0.05)', border: checked ? `1px solid ${T.accent}` : '1px solid rgba(0,0,0,0.2)' }}>
                         {checked && <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3.5 6L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
