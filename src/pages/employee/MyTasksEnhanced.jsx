@@ -5,6 +5,7 @@ import {
   Send, AlertTriangle, Lock, X, Loader2
 } from 'lucide-react'
 import api from '../../api/axios'
+import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import {
@@ -179,19 +180,24 @@ export default function EmployeeMyTasksEnhanced() {
   const [permModal,  setPermModal]  = useState(null)
   const [docLoading, setDocLoading] = useState(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // quiet = refresh in the background: no spinner, no error toast
+  const newRequest = useLatestRequest()
+  const load = useCallback(async (quiet) => {
+    const isLatest = newRequest()
+    if (quiet !== true) setLoading(true)
     try {
       const params = {}
       if (statusF) params.status = statusF
       const { data } = await api.get('/tasks', { params })
+      if (!isLatest()) return
       setTasks(data.data ?? [])
     } catch (e) {
-      toast.error(e.response?.data?.message || 'Failed to load tasks')
-    } finally { setLoading(false) }
-  }, [statusF])
+      if (quiet !== true) toast.error(e.response?.data?.message || 'Failed to load tasks')
+    } finally { if (isLatest()) setLoading(false) }
+  }, [statusF, newRequest])
 
   useEffect(() => { load() }, [load])
+  useLiveUpdates(['tasks', 'projects'], () => load(true))
 
   const applyChange = (taskId, fields) =>
     setTasks(prev => prev.map(t => t._id === taskId ? { ...t, ...fields } : t))

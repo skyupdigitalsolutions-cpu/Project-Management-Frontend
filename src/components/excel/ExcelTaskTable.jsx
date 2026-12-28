@@ -19,6 +19,7 @@ import {
   AlertTriangle, ChevronDown, Loader2, ExternalLink
 } from 'lucide-react'
 import api from '../../api/axios'
+import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import { TaskTime } from '../common/TaskTime'
@@ -69,9 +70,12 @@ export default function ExcelTaskTable({ projectId, tasks: externalTasks, onTask
   const depts  = [...new Set(tasks.map(t => t.required_department).filter(Boolean))].sort()
 
   // ── Load tasks ─────────────────────────────────────────────────────────────
-  const loadTasks = useCallback(async () => {
+  // quiet = refresh in the background: no spinner, no error toast
+  const newRequest = useLatestRequest()
+  const loadTasks = useCallback(async (quiet) => {
     if (!projectId) return
-    setLoading(true)
+    const isLatest = newRequest()
+    if (quiet !== true) setLoading(true)
     try {
       const params = { project_id: projectId, limit: 200 }
       if (filterRole)     params.required_role       = filterRole
@@ -80,17 +84,20 @@ export default function ExcelTaskTable({ projectId, tasks: externalTasks, onTask
       if (filterPriority) params.priority             = filterPriority
 
       const { data } = await api.get('/tasks', { params })
+      if (!isLatest()) return
       setTasks(data.data || [])
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to load tasks')
+      if (quiet !== true) toast.error(err.response?.data?.message || 'Failed to load tasks')
     } finally {
-      setLoading(false)
+      if (isLatest()) setLoading(false)
     }
-  }, [projectId, filterRole, filterDept, filterStatus, filterPriority])
+  }, [projectId, filterRole, filterDept, filterStatus, filterPriority, newRequest])
 
   useEffect(() => {
     if (!externalTasks) loadTasks()
   }, [loadTasks, externalTasks])
+
+  useLiveUpdates(['tasks'], () => externalTasks ? undefined : loadTasks(true))
 
   // Update tasks when external prop changes
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import axiosInstance from "../../api/axios";
+import { useLiveUpdates } from "../../utils/liveUpdates";
 import { ClipboardList, CheckSquare, AlertTriangle, ShieldBan, RefreshCcw } from "lucide-react";
 
 const PRIORITY_COLOR = {
@@ -33,9 +34,11 @@ export default function WorkflowDashboard() {
   const [msg,          setMsg]          = useState("");
 
   useEffect(() => { fetchAll(); }, []);
+  useLiveUpdates(["tasks", "projects"], () => fetchAll(true));
 
-  async function fetchAll() {
-    setLoading(true);
+  // quiet = refresh in the background, without the spinner
+  async function fetchAll(quiet) {
+    if (quiet !== true) setLoading(true);
     try {
       const [tasksRes, statsRes, workloadRes, delayedRes, permRes] = await Promise.all([
         axiosInstance.get("/tasks?limit=50"),

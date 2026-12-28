@@ -12,6 +12,7 @@ import {
   UserCheck, UserX, Shuffle, Info, BadgeAlert,
 } from 'lucide-react'
 import api from '../../api/axios'
+import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { departmentsForTypes, normDept } from '../../utils/projectTypeDepartments'
 import { format } from 'date-fns'
@@ -471,25 +472,28 @@ function ProjectInfoStep({ project, updateProject, managers, docFile, setDocFile
         <Field label="Description" required>
           <textarea value={project.description} onChange={e => updateProject('description', e.target.value)} rows={3} placeholder="Brief project overview..." className={inputCls} style={inputStyle} />
         </Field>
-        <Field label="Project Type" required>
-          <div className="rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 bg-white border border-gray-200">
-            {PROJECT_TYPES.map(pt => {
-              const checked = project.project_types?.includes(pt.value) ?? false
-              return (
-                <label key={pt.value} className="flex items-center gap-2 cursor-pointer select-none">
-                  <span className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0 transition-all"
-                    style={{ backgroundColor: checked ? T.accent : 'rgba(0,0,0,0.05)', border: checked ? `1px solid ${T.accent}` : '1px solid rgba(0,0,0,0.2)' }}>
-                    {checked && <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3.5 6L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-                  </span>
-                  <input type="checkbox" className="sr-only" checked={checked}
-                    onChange={e => { const cur = project.project_types || []; updateProject('project_types', e.target.checked ? [...cur, pt.value] : cur.filter(v => v !== pt.value)) }} />
-                  <span className={`text-xs ${checked ? 'text-gray-900' : 'text-gray-500'}`}>{pt.label}</span>
-                </label>
-              )
-            })}
+        {/* One row on desktop; on smaller screens Project Type sits above the other two */}
+        <div className="grid grid-cols-1 sm:grid-cols-[130px_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_130px_220px] gap-4">
+          <div className="sm:col-span-2 xl:col-span-1">
+            <Field label="Project Type" required>
+              <div className="rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 bg-white border border-gray-200">
+                {PROJECT_TYPES.map(pt => {
+                  const checked = project.project_types?.includes(pt.value) ?? false
+                  return (
+                    <label key={pt.value} className="flex items-center gap-2 cursor-pointer select-none">
+                      <span className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0 transition-all"
+                        style={{ backgroundColor: checked ? T.accent : 'rgba(0,0,0,0.05)', border: checked ? `1px solid ${T.accent}` : '1px solid rgba(0,0,0,0.2)' }}>
+                        {checked && <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3.5 6L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                      </span>
+                      <input type="checkbox" className="sr-only" checked={checked}
+                        onChange={e => { const cur = project.project_types || []; updateProject('project_types', e.target.checked ? [...cur, pt.value] : cur.filter(v => v !== pt.value)) }} />
+                      <span className={`text-xs ${checked ? 'text-gray-900' : 'text-gray-500'}`}>{pt.label}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </Field>
           </div>
-        </Field>
-        <div className="grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)] gap-4">
           <Field label="Priority" required>
             <select value={project.priority} onChange={e => updateProject('priority', e.target.value)} className={inputCls} style={inputStyle}>
               {PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
@@ -1532,20 +1536,25 @@ export default function AdminProjects() {
     return () => clearTimeout(searchRef.current)
   }, [search])
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // quiet = refresh in the background: no spinner, no error toast
+  const newRequest = useLatestRequest()
+  const load = useCallback(async (quiet) => {
+    const isLatest = newRequest()
+    if (quiet !== true) setLoading(true)
     try {
       const params = {}
       if (statusF) params.status = statusF
       if (priF) params.priority = priF
       if (debouncedSearch) params.search = debouncedSearch
       const [p, s] = await Promise.all([api.get('/projects', { params }), api.get('/projects/stats')])
+      if (!isLatest()) return
       setProjects(p.data.data ?? []); setStats(s.data.data)
-    } catch { toast.error('Failed to load projects') }
-    finally { setLoading(false) }
-  }, [statusF, priF, debouncedSearch])
+    } catch { if (quiet !== true) toast.error('Failed to load projects') }
+    finally { if (isLatest()) setLoading(false) }
+  }, [statusF, priF, debouncedSearch, newRequest])
 
   useEffect(() => { load() }, [load])
+  useLiveUpdates(['projects'], () => load(true))
   useEffect(() => { api.get('/users?role=manager&active=true&limit=500').then(r => setManagers((r.data.data || []).filter(u => u && u.status !== 'inactive'))).catch(console.error) }, [])
 
   useEffect(() => {

@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Eye, RefreshCw, FolderKanban, Users } from 'lucide-react'
 import api from '../../api/axios'
+import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import {
@@ -16,19 +17,24 @@ export default function ManagerProjects() {
   const [statusF,  setStatusF]  = useState('')
   const [search,   setSearch]   = useState('')
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // quiet = refresh in the background: no spinner, no error toast
+  const newRequest = useLatestRequest()
+  const load = useCallback(async (quiet) => {
+    const isLatest = newRequest()
+    if (quiet !== true) setLoading(true)
     try {
       const params = {}
       if (statusF) params.status = statusF
       if (search)  params.search = search
       const { data } = await api.get('/projects', { params })
+      if (!isLatest()) return
       setProjects(data.data ?? [])
-    } catch { toast.error('Failed to load') }
-    finally { setLoading(false) }
-  }, [statusF, search])
+    } catch { if (quiet !== true) toast.error('Failed to load') }
+    finally { if (isLatest()) setLoading(false) }
+  }, [statusF, search, newRequest])
 
   useEffect(() => { load() }, [load])
+  useLiveUpdates(['projects'], () => load(true))
 
   return (
     <div className="space-y-6 animate-fade-in">

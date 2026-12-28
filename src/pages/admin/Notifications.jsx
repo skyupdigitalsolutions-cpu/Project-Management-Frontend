@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Bell, Send, Trash2, RefreshCw, CheckCheck, Inbox, SendHorizonal } from 'lucide-react'
 import api from '../../api/axios'
+import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { formatDistanceToNow } from 'date-fns'
 import { PageHeader, Modal, FormField, SelectInput, Spinner, EmptyState } from '../../components/common/UI'
@@ -17,22 +18,27 @@ export default function AdminNotifications() {
   const [form,    setForm]    = useState({ user_ids: [], message: '', type: 'general' })
   const [sending, setSending] = useState(false)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // quiet = refresh in the background: no spinner, no error toast
+  const newRequest = useLatestRequest()
+  const load = useCallback(async (quiet) => {
+    const isLatest = newRequest()
+    if (quiet !== true) setLoading(true)
     try {
       const [n, s, u] = await Promise.all([
         api.get('/notifications?limit=50'),
         api.get('/notifications/sent?limit=50'),
         api.get('/users'),
       ])
+      if (!isLatest()) return
       setNotifs(n.data.data ?? [])
       setSent(s.data.data ?? [])
       setUsers(u.data.data ?? [])
-    } catch { toast.error('Failed to load') }
-    finally { setLoading(false) }
-  }, [])
+    } catch { if (quiet !== true) toast.error('Failed to load') }
+    finally { if (isLatest()) setLoading(false) }
+  }, [newRequest])
 
   useEffect(() => { load() }, [load])
+  useLiveUpdates(['notifications'], () => load(true))
 
   const handleSend = async () => {
     if (!form.message.trim()) { toast.error('Enter a message'); return }

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, useCallback } from 'react'
 import { Plus, Pencil, Trash2, RefreshCw, CheckSquare } from 'lucide-react'
 import api from '../../api/axios'
+import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import ProjectAssigneeSelect from '../../components/common/ProjectAssigneeSelect'
 import { format } from 'date-fns'
@@ -33,8 +34,11 @@ export default function ManagerTasks() {
   const [saving,   setSaving]   = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // quiet = refresh in the background: no spinner, no error toast
+  const newRequest = useLatestRequest()
+  const load = useCallback(async (quiet) => {
+    const isLatest = newRequest()
+    if (quiet !== true) setLoading(true)
     try {
       const params = {}
       if (statusF) params.status     = statusF
@@ -48,15 +52,17 @@ export default function ManagerTasks() {
         // /users returns just 20 by default.
         api.get('/users', { params: { active: true, limit: 500 } }),
       ])
+      if (!isLatest()) return
       setTasks(t.data.data ?? [])
       setStats(s.data.data)
       setProjects(p.data.data ?? [])
       setUsers((u.data.data ?? []).filter(u => u && u.status !== 'inactive'))
-    } catch { toast.error('Failed') }
-    finally { setLoading(false) }
-  }, [statusF, priF, projF])
+    } catch { if (quiet !== true) toast.error('Failed') }
+    finally { if (isLatest()) setLoading(false) }
+  }, [statusF, priF, projF, newRequest])
 
   useEffect(() => { load() }, [load])
+  useLiveUpdates(['tasks', 'projects'], () => load(true))
 
   const openCreate = () => { setForm(emptyForm); setTarget(null); setModal('form') }
   const openEdit   = (t) => {
@@ -79,7 +85,7 @@ export default function ManagerTasks() {
       if (target) await api.patch(`/tasks/${target._id}`, form)
       else        await api.post('/tasks', form)
       toast.success(target ? 'Task updated' : 'Task created')
-      setModal(null); load()
+      setModal(null); load(true)
     } catch (e) { toast.error(e.response?.data?.message || 'Failed') }
     finally { setSaving(false) }
   }
@@ -88,7 +94,7 @@ export default function ManagerTasks() {
     setDeleting(true)
     try {
       await api.delete(`/tasks/${delModal._id}`)
-      toast.success('Task deleted'); setDelModal(null); load()
+      toast.success('Task deleted'); setDelModal(null); load(true)
     } catch { toast.error('Failed') }
     finally { setDeleting(false) }
   }
@@ -163,7 +169,7 @@ export default function ManagerTasks() {
                             task={t}
                             disabled={t.is_locked || t.status === 'blocked'}
                             title={t.is_locked ? t.lock_reason : undefined}
-                            onChange={load}
+                            onChange={() => load(true)}
                           />
                         </div>
                       )}

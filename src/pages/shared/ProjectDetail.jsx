@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../api/axios'
+import { useLiveUpdates } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import ExcelUpload    from '../../components/excel/ExcelUpload'
@@ -31,6 +32,8 @@ export default function ProjectDetail() {
   const [docDownloading,setDocDownloading]= useState(false)
   const [taskRefreshKey,setTaskRefreshKey]= useState(0)
   const fileInputRef = useRef(null)
+  const currentId = useRef(id)
+  currentId.current = id
 
   useEffect(() => {
     const load = async () => {
@@ -51,6 +54,17 @@ export default function ProjectDetail() {
     }
     load()
   }, [id])
+
+  // Background refresh: keeps open panels and scroll position as they are
+  useLiveUpdates(['projects', 'tasks'], async () => {
+    const [p, a] = await Promise.all([
+      api.get(`/projects/${id}`),
+      api.get(`/assignments?project_id=${id}`),
+    ])
+    if (p.data.data?._id !== currentId.current) return   // moved to another project meanwhile
+    setProject(p.data.data)
+    setAssignments(a.data.data ?? [])
+  })
 
   const togglePanel = (aid) => setOpenPanels(p => ({ ...p, [aid]: !p[aid] }))
 
@@ -382,6 +396,11 @@ function AssignmentDetail({ assignmentId }) {
       .catch(() => toast.error('Failed to load assignment details'))
       .finally(() => setLoading(false))
   }, [assignmentId])
+
+  useLiveUpdates(['tasks', 'projects'], async () => {
+    const r = await api.get(`/assignments/${assignmentId}`)
+    setData(r.data.data)
+  })
 
   if (loading) return <div className="flex justify-center py-6"><Spinner /></div>
   if (!data)   return null

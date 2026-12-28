@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Bell, Check, Trash2, ExternalLink, Reply, Send, X, Volume2, VolumeX, Settings2, Music, Play, ChevronRight, Upload, RotateCcw } from 'lucide-react'
 import api from '../../api/axios'
+import { useLiveUpdates } from '../../utils/liveUpdates'
 import { formatDistanceToNow } from 'date-fns'
 import toast from 'react-hot-toast'
 import { useAuth } from '../../context/AuthContext'
@@ -532,7 +533,10 @@ export default function NotificationBell() {
   }, [])
 
   // ── Poll for new notifications (list + unread count in ONE request) ────────
+  const checking = useRef(false)
   const checkForNew = useCallback(async () => {
+    if (checking.current) return   // two checks at once would play the sound twice
+    checking.current = true
     try {
       const { data } = await api.get('/notifications?limit=10')
       const incoming    = data.data ?? []
@@ -581,8 +585,10 @@ export default function NotificationBell() {
       prevNotifIds.current = new Set(incoming.map(n => n._id))
       prevUnread.current   = unreadCount
       setUnread(unreadCount)
-    } catch {}
+    } catch {} finally { checking.current = false }
   }, [playSoundFor])
+
+  useLiveUpdates(['notifications'], checkForNew)
 
   // Run once immediately, then poll every 12s; also re-check on tab focus.
   useEffect(() => {

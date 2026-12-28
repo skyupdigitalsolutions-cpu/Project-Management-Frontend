@@ -7,6 +7,7 @@ import {
   Archive, MessageSquarePlus, Bell, Coffee, PlayCircle
 } from 'lucide-react'
 import api, { fetchMyLeaves } from '../../api/axios'
+import { useLiveUpdates } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { StatCard, Spinner, StatusBadge, PriorityBadge } from '../../components/common/UI'
 import { TaskTime } from '../../components/common/TaskTime'
@@ -301,8 +302,9 @@ export default function EmployeeDashboard() {
 
   const onBreak = (today?.breaks ?? []).some(b => b.start && !b.end)
 
-  const load = async () => {
-    setLoading(true)
+  // quiet = refresh in the background, without the spinner
+  const load = async (quiet) => {
+    if (quiet !== true) setLoading(true)
     try {
       const [t, att, ts, p] = await Promise.allSettled([
         api.get('/tasks?limit=100&sort=-createdAt'),
@@ -312,6 +314,7 @@ export default function EmployeeDashboard() {
       ])
 
       const allTasks = t.status === 'fulfilled' ? (t.value.data.data ?? []) : []
+      if (quiet === true && t.status === 'rejected') return   // keep what is on screen
       setTasks(allTasks.slice(0, 5))
 
       if (att.status === 'fulfilled') {
@@ -379,6 +382,7 @@ export default function EmployeeDashboard() {
   }
 
   useEffect(() => { load() }, [])
+  useLiveUpdates(['tasks', 'projects'], () => load(true))
 
   const handleClockIn = async () => {
     setClocking(true)

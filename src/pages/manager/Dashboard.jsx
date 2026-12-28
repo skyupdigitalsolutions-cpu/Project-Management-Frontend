@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { FolderKanban, CheckSquare, Users, TrendingUp } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import api from '../../api/axios'
+import { useLiveUpdates } from '../../utils/liveUpdates'
 import { StatCard, Spinner, StatusBadge, PriorityBadge } from '../../components/common/UI'
 import { useAuth } from '../../context/AuthContext'
 import { format } from 'date-fns'
@@ -24,20 +25,20 @@ export default function ManagerDashboard() {
   const [tasks, setTasks]   = useState([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    const fetch = async () => {
-      try {
-        const [p, t, ts] = await Promise.all([
-          api.get('/projects/stats'),
-          api.get('/tasks?limit=5&sort=-createdAt'),
-          api.get('/tasks/stats'),
-        ])
-        setData({ projects: p.data.data, taskStats: ts.data.data })
-        setTasks(t.data.data ?? [])
-      } catch {} finally { setLoading(false) }
-    }
-    fetch()
+  const load = useCallback(async () => {
+    try {
+      const [p, t, ts] = await Promise.all([
+        api.get('/projects/stats'),
+        api.get('/tasks?limit=5&sort=-createdAt'),
+        api.get('/tasks/stats'),
+      ])
+      setData({ projects: p.data.data, taskStats: ts.data.data })
+      setTasks(t.data.data ?? [])
+    } catch {} finally { setLoading(false) }
   }, [])
+
+  useEffect(() => { load() }, [load])
+  useLiveUpdates(['tasks', 'projects'], load)
 
   if (loading) return <div className="flex items-center justify-center h-64"><Spinner size="lg"/></div>
 
@@ -56,9 +57,9 @@ export default function ManagerDashboard() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="My Projects"  value={p.total}               icon={FolderKanban} color="primary"   trend={`${p.active||0} active`} />
-        <StatCard label="Total Tasks"  value={ts.total}              icon={CheckSquare}  color="amber"   trend={`${ts.completed||0} done`} />
-        <StatCard label="In Progress"  value={ts['in-progress']||0}  icon={TrendingUp}   color="info" />
-        <StatCard label="Completion"   value={ts.total ? `${Math.round((ts.completed||0)/ts.total*100)}%` : '0%'} icon={TrendingUp} color="emerald" />
+        <StatCard label="Total Tasks"  value={ts.total}              icon={CheckSquare}  color="amber"   trend={`${ts.by_status?.completed||0} done`} />
+        <StatCard label="In Progress"  value={ts.by_status?.['in-progress']||0}  icon={TrendingUp}   color="info" />
+        <StatCard label="Completion"   value={ts.total ? `${Math.round((ts.by_status?.completed||0)/ts.total*100)}%` : '0%'} icon={TrendingUp} color="emerald" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

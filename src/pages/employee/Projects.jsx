@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { RefreshCw, FolderKanban, Eye, Users, CheckSquare, Clock, AlertTriangle } from 'lucide-react'
 import api from '../../api/axios'
+import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import { PageHeader, SelectInput, StatusBadge, PriorityBadge, Spinner, EmptyState } from '../../components/common/UI'
@@ -12,8 +13,11 @@ export default function EmployeeProjects() {
   const [loading,     setLoading]     = useState(true)
   const [statusF,     setStatusF]     = useState('')
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // quiet = refresh in the background: no spinner, no error toast
+  const newRequest = useLatestRequest()
+  const load = useCallback(async (quiet) => {
+    const isLatest = newRequest()
+    if (quiet !== true) setLoading(true)
     try {
       const params = {}
       if (statusF) params.status = statusF
@@ -30,6 +34,7 @@ export default function EmployeeProjects() {
       // If projects list is empty but employee has tasks, derive projects from tasks
       let allProjects = [...fetchedProjects]
 
+      if (!isLatest()) return
       if (fetchedTasks.length > 0) {
         const taskProjectIds = new Set(fetchedTasks.map(t => t.project_id?._id ?? t.project_id).filter(Boolean).map(String))
 
@@ -61,15 +66,17 @@ export default function EmployeeProjects() {
         setTaskCounts(counts)
       }
 
+      if (!isLatest()) return
       setProjects(allProjects)
     } catch (e) {
-      toast.error('Failed to load projects')
+      if (quiet !== true) toast.error('Failed to load projects')
     } finally {
-      setLoading(false)
+      if (isLatest()) setLoading(false)
     }
-  }, [statusF])
+  }, [statusF, newRequest])
 
   useEffect(() => { load() }, [load])
+  useLiveUpdates(['tasks', 'projects'], () => load(true))
 
   return (
     <div className="space-y-6 animate-fade-in">

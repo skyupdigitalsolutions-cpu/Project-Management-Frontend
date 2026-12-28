@@ -12,6 +12,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import api from '../../api/axios'
+import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import {
   RefreshCw, AlertTriangle, Users, CheckSquare, Clock,
@@ -54,8 +55,11 @@ export default function WorkloadDashboard() {
   const [users,          setUsers]           = useState([])
   const [reassignTo,     setReassignTo]      = useState({})
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // quiet = refresh in the background: no spinner, no error toast
+  const newRequest = useLatestRequest()
+  const load = useCallback(async (quiet) => {
+    const isLatest = newRequest()
+    if (quiet !== true) setLoading(true)
     try {
       const [workloadRes, statsRes, tasksRes, usersRes] = await Promise.all([
         api.get('/tasks/workload'),
@@ -65,6 +69,7 @@ export default function WorkloadDashboard() {
       ])
 
       const allTasks = tasksRes.data?.data?.tasks || tasksRes.data?.data || []
+      if (!isLatest()) return
       setWorkload(workloadRes.data?.data || [])
       setStats(statsRes.data?.data || null)
       setTasks(allTasks)
@@ -75,13 +80,14 @@ export default function WorkloadDashboard() {
       )
       setUsers(usersRes.data?.data?.users || usersRes.data?.data || [])
     } catch {
-      toast.error('Failed to load workload data')
+      if (quiet !== true) toast.error('Failed to load workload data')
     } finally {
-      setLoading(false)
+      if (isLatest()) setLoading(false)
     }
-  }, [])
+  }, [newRequest])
 
   useEffect(() => { load() }, [load])
+  useLiveUpdates(['tasks', 'projects'], () => load(true))
 
   // ─── Quick Reassign ──────────────────────────────────────────────────────
   const handleReassign = async (taskId) => {

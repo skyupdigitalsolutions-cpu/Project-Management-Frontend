@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { Users, FolderKanban, CheckSquare, TrendingUp, CalendarOff } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell
 } from 'recharts'
 import api, { fetchAllLeaves } from '../../api/axios'
+import { useLiveUpdates } from '../../utils/liveUpdates'
 import { StatCard, Spinner, StatusBadge } from '../../components/common/UI'
 import { useAuth } from '../../context/AuthContext'
 
@@ -59,30 +60,30 @@ export default function AdminDashboard() {
   const [error,        setError]        = useState(null)
   const [leavePending, setLeavePending] = useState(0)
 
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        setError(null)
-        const [usersRes, projectsRes, tasksRes, leavesRes] = await Promise.all([
-          api.get('/users/stats'),
-          api.get('/projects/stats'),
-          api.get('/tasks/stats'),
-          fetchAllLeaves({ status: 'pending' }).catch(() => []),
-        ])
-        setLeavePending((Array.isArray(leavesRes) ? leavesRes : []).length)
-        setData({
-          users:    usersRes?.data?.data    ?? {},
-          projects: projectsRes?.data?.data ?? {},
-          tasks:    tasksRes?.data?.data?.by_status ?? tasksRes?.data?.data ?? {},
-        })
-      } catch (err) {
-        setError(err?.response?.data?.message || 'Failed to load dashboard data.')
-      } finally {
-        setLoading(false)
-      }
+  const fetchStats = useCallback(async (quiet) => {
+    try {
+      const [usersRes, projectsRes, tasksRes, leavesRes] = await Promise.all([
+        api.get('/users/stats'),
+        api.get('/projects/stats'),
+        api.get('/tasks/stats'),
+        fetchAllLeaves({ status: 'pending' }).catch(() => []),
+      ])
+      setError(null)
+      setLeavePending((Array.isArray(leavesRes) ? leavesRes : []).length)
+      setData({
+        users:    usersRes?.data?.data    ?? {},
+        projects: projectsRes?.data?.data ?? {},
+        tasks:    tasksRes?.data?.data?.by_status ?? tasksRes?.data?.data ?? {},
+      })
+    } catch (err) {
+      if (quiet !== true) setError(err?.response?.data?.message || 'Failed to load dashboard data.')
+    } finally {
+      setLoading(false)
     }
-    fetchStats()
   }, [])
+
+  useEffect(() => { fetchStats() }, [fetchStats])
+  useLiveUpdates(['tasks', 'projects'], () => fetchStats(true))
 
   if (loading) return <div className="flex items-center justify-center h-64"><Spinner size="lg" /></div>
   if (error)   return <div className="flex items-center justify-center h-64"><p className="text-danger text-sm">{error}</p></div>
