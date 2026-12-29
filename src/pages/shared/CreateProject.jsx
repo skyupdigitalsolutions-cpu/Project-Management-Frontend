@@ -2,8 +2,8 @@
  * pages/shared/CreateProject.jsx
  * Shared create/edit project wizard used by admin and manager roles.
  * - Step 2 "Client" requires a dropdown selection (no free-form fields)
- * - Sends clientId (ObjectId ref), not a client_info blob
- * - Edit mode: pre-selects existing clientId from project data
+ * - Sends client_id (ObjectId ref), not a client_info blob
+ * - Edit mode: pre-selects the existing client from project data
  */
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -17,6 +17,8 @@ import {
   Zap, ChevronDown, ChevronUp, Loader2, CheckCircle2,
 } from 'lucide-react'
 import { FormField, Spinner } from '../../components/common/UI'
+import PeoplePicker from '../../components/common/PeoplePicker'
+import { projectPeople } from '../../utils/projectPeople'
 import { format } from 'date-fns'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -67,7 +69,7 @@ const newTask = () => ({
 })
 
 const initProject = {
-  title: '', description: '', manager_id: '',
+  title: '', description: '', assignees: [],
   priority: 'medium', status: 'planning',
   start_date: '', end_date: '', project_types: [],
 }
@@ -192,14 +194,14 @@ export default function CreateProject({ editMode = false }) {
       setProjectData({
         title:         p.title,
         description:   p.description,
-        manager_id:    p.manager_id?._id ?? p.manager_id ?? '',
+        assignees:     projectPeople(p).filter(u => ['manager', 'employee'].includes(u.role)).map(u => u._id),
         priority:      p.priority ?? 'medium',
         status:        p.status   ?? 'planning',
         start_date:    p.start_date?.slice(0, 10) ?? '',
         end_date:      p.end_date?.slice(0, 10)   ?? '',
         project_types: p.project_types ?? [],
       })
-      if (p.clientId) setClientId(p.clientId._id ?? p.clientId)
+      if (p.client_id) setClientId(p.client_id._id ?? p.client_id)
     }).catch(() => toast.error('Failed to load project'))
     .finally(() => setLoadingEdit(false))
   }, [editMode, id])
@@ -245,6 +247,7 @@ export default function CreateProject({ editMode = false }) {
   function validateStep(s) {
     if (s === 1) {
       if (!projectData.title)      return 'Project title is required.'
+      if (!projectData.assignees.length) return 'Please assign the project to at least one person.'
       if (!projectData.start_date) return 'Start date is required.'
       if (!projectData.end_date)   return 'End date is required.'
     }
@@ -272,21 +275,24 @@ export default function CreateProject({ editMode = false }) {
     }
     setSubmitting(true)
     try {
-      const form = new FormData()
-      Object.entries(projectData).forEach(([k, v]) => {
-        if (k === 'project_types') {
-          v.forEach(t => form.append('project_types[]', t))
-        } else {
-          form.append(k, v)
-        }
-      })
-      form.append('clientId', clientId)
-      if (docFile) form.append('document', docFile)
-
       let projectRes
       if (editMode && id) {
-        projectRes = await api.patch(`/projects/${id}`, form, { headers: { 'Content-Type': 'multipart/form-data' } })
+        // This route reads JSON; the document has its own upload route
+        projectRes = await api.patch(`/projects/${id}`, { ...projectData, client_id: clientId })
+        if (docFile) {
+          const doc = new FormData()
+          doc.append('document', docFile)
+          await api.patch(`/projects/${id}/document`, doc, { headers: { 'Content-Type': 'multipart/form-data' } })
+            .catch(() => toast.error('Project saved, but the document upload failed.'))
+        }
       } else {
+        const form = new FormData()
+        Object.entries(projectData).forEach(([k, v]) => {
+          if (Array.isArray(v)) v.forEach(item => form.append(`${k}[]`, item))
+          else form.append(k, v)
+        })
+        form.append('client_id', clientId)
+        if (docFile) form.append('document', docFile)
         projectRes = await api.post('/projects', form, { headers: { 'Content-Type': 'multipart/form-data' } })
       }
 
@@ -377,12 +383,9 @@ export default function CreateProject({ editMode = false }) {
                   onChange={e => pd('description', e.target.value)} placeholder="What is this project about?" />
               </FormField>
 
-              <FormField label="Project Manager">
-                <select className="input" value={projectData.manager_id}
-                  onChange={e => pd('manager_id', e.target.value)}>
-                  <option value="">Select manager</option>
-                  {managers.map(m => <option key={m._id} value={m._id}>{m.name}</option>)}
-                </select>
+              <FormField label="Assign To *">
+                <PeoplePicker multiple people={[...managers, ...employees]} value={projectData.assignees}
+                  onChange={ids => pd('assignees', ids)} placeholder="Managers or employees" />
               </FormField>
 
               <FormField label="Priority">

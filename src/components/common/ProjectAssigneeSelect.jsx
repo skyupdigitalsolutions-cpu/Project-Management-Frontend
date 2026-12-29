@@ -68,6 +68,7 @@ export default function ProjectAssigneeSelect({
     const depts = departmentsForTypes(projectTypesOf(project))
     const teamIds = new Set(memberIds)
     ;(project?.team_members || []).forEach(m => teamIds.add(idOf(m)))
+    ;(project?.assignees || []).forEach(m => teamIds.add(idOf(m)))
     if (project?.manager_id) teamIds.add(idOf(project.manager_id))
 
     const deptSet = new Set(depts.map(normDept))

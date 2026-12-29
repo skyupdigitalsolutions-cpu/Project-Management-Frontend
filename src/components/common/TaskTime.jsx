@@ -31,13 +31,17 @@ function useNow(active) {
 const isCounting = (task) => !!task.timer_started_at || !!currentHold(task)
 const when = (d) => format(new Date(d), 'dd MMM yyyy, h:mm a')
 
+/** Live numbers of a task: { spent, held } in seconds, the open hold, is it running. */
+export function useTaskClock(task) {
+  const now = useNow(isCounting(task))
+  return { spent: timeSpent(task, now), held: totalHold(task, now), hold: currentHold(task), running: !!task.timer_started_at }
+}
+
+export const hasTimeHistory = (task) => !!task.started_at || (task.hold_logs?.length ?? 0) > 0
+
 // ─── One-line summary ─────────────────────────────────────────────────────────
 export function TaskTime({ task, className = '' }) {
-  const now   = useNow(isCounting(task))
-  const spent = timeSpent(task, now)
-  const held  = totalHold(task, now)
-  const hold  = currentHold(task)
-  const running = !!task.timer_started_at
+  const { spent, held, hold, running } = useTaskClock(task)
 
   let label = 'Not started'
   if (task.status === 'completed') label = spent ? `Time taken: ${formatDuration(spent)}` : 'Time not recorded'
@@ -60,7 +64,7 @@ export function TaskTime({ task, className = '' }) {
 export function TaskTimeDetails({ task }) {
   const now   = useNow(!!currentHold(task))
   const holds = task.hold_logs || []
-  if (!task.started_at && holds.length === 0) return null
+  if (!hasTimeHistory(task)) return null
 
   return (
     <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 space-y-2 text-xs text-gray-600">

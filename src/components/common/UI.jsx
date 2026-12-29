@@ -74,14 +74,19 @@ export const StatCard = ({ label, value, icon: Icon, color = 'primary', trend })
 }
 
 // ─── Modal wrapper ────────────────────────────────────────────────────────────
-export const Modal = ({ open, onClose, title, children, footer }) => {
+// The scrolling part sits inside the rounded box, so scrollbars never stick out.
+const MODAL_SIZE = { md: 'max-w-lg', lg: 'max-w-2xl' }
+export const Modal = ({ open, onClose, title, subtitle, children, footer, size = 'md', closeOnOverlay = true }) => {
   if (!open) return null
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-box" onClick={e => e.stopPropagation()}>
+    <div className="modal-overlay" onClick={closeOnOverlay ? onClose : undefined}>
+      <div className={`modal-box ${MODAL_SIZE[size]}`} onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-gray-100 flex-shrink-0">
-          <h2 className="text-base font-semibold text-gray-800 pr-2 min-w-0 truncate">{title}</h2>
-          <button onClick={onClose} className="text-neutral hover:text-gray-700 p-1 rounded-lg hover:bg-gray-100 transition-colors">
+          <div className="pr-2 min-w-0">
+            <h2 className="text-base font-semibold text-gray-800 truncate">{title}</h2>
+            {subtitle && <p className="text-xs text-gray-500 mt-0.5 truncate">{subtitle}</p>}
+          </div>
+          <button aria-label="Close" onClick={onClose} className="text-neutral hover:text-gray-700 p-1 rounded-lg hover:bg-gray-100 transition-colors">
             <X size={18} />
           </button>
         </div>

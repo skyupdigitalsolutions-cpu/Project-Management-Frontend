@@ -314,7 +314,8 @@ export default function WorkflowDashboard() {
       {/* Delay Modal */}
       {delayModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <div className="w-full max-w-md rounded-xl p-4 sm:p-6 space-y-4 bg-white border border-gray-200 shadow-xl max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-md rounded-xl bg-white border border-gray-200 shadow-xl max-h-[90vh] flex flex-col overflow-hidden">
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto min-h-0">
             <div className="flex justify-between items-start">
               <h3 className="font-bold text-gray-800 text-lg">Log Delay</h3>
               <button onClick={() => setDelayModal(null)} className="text-gray-400 hover:text-gray-700 text-xl transition-colors">✕</button>
@@ -358,6 +359,7 @@ export default function WorkflowDashboard() {
                 {submitting ? "Logging..." : "Log Delay"}
               </button>
             </div>
+          </div>
           </div>
         </div>
       )}

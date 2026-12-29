@@ -112,12 +112,12 @@ function AskApprovalModal({ item, type, onClose, onSuccess }) {
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
       <div
-        className="relative w-full max-w-lg rounded-2xl shadow-2xl bg-white max-h-[90vh] overflow-y-auto"
+        className="relative w-full max-w-lg rounded-2xl shadow-2xl bg-white max-h-[90vh] flex flex-col overflow-hidden"
         style={{ border: '1px solid #e5e7eb' }}
       >
         {/* Header */}
         <div
-          className="flex items-center justify-between px-5 py-4 border-b border-gray-100"
+          className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0"
           style={{ background: 'rgba(245,158,11,0.06)' }}
         >
           <div className="flex items-center gap-3">
@@ -140,7 +140,7 @@ function AskApprovalModal({ item, type, onClose, onSuccess }) {
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4 bg-white">
+        <div className="p-5 space-y-4 bg-white overflow-y-auto min-h-0">
 
           {/* Blocked notice */}
           {needsPerm && (

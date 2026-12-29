@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Plus, Eye, RefreshCw, FolderKanban, Users } from 'lucide-react'
 import api from '../../api/axios'
 import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
+import { projectPeopleLabel } from '../../utils/projectPeople'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import {
@@ -85,7 +86,7 @@ export default function ManagerProjects() {
 
               <div className="flex items-center justify-between text-[16px] text-neutral pt-3 border-t border-gray-100">
                 <span className="flex items-center gap-1.5">
-                  <Users size={11}/> {p.manager_id?.name ?? '—'}
+                  <Users size={11}/> {projectPeopleLabel(p)}
                 </span>
                 <span className="font-mono">
                   {p.end_date ? format(new Date(p.end_date), 'MMM d, yyyy') : '—'}

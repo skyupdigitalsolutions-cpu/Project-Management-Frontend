@@ -8,6 +8,7 @@ import { format } from 'date-fns'
 import ExcelUpload    from '../../components/excel/ExcelUpload'
 import ExcelTaskTable from '../../components/excel/ExcelTaskTable'
 import { TaskTime } from '../../components/common/TaskTime'
+import { projectPeople } from '../../utils/projectPeople'
 import {
   ArrowLeft, Users, CheckSquare, Clock, Calendar, Building2,
   ChevronDown, ChevronRight, Mail, Phone, Globe, DollarSign, Check,
@@ -112,7 +113,7 @@ export default function ProjectDetail() {
   if (!project) return null
 
   // ── Resolve client — prefer populated clientId, fall back to legacy client_info ──
-  const client    = project.clientId || null            // populated ObjectRef from backend
+  const client    = project.client_id || null            // populated ObjectRef from backend
   const legacyCi  = project.client_info || {}           // backward-compat blob
   const hasClient = client || legacyCi.clientName || legacyCi.companyName || legacyCi.name || legacyCi.email
 
@@ -162,9 +163,12 @@ export default function ProjectDetail() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mt-5 pt-5 border-t border-gray-100">
           <div>
-            <p className="text-xs text-neutral uppercase tracking-wider font-semibold mb-1">Manager</p>
-            <p className="text-sm font-medium text-gray-800">{project.manager_id?.name ?? '—'}</p>
-            <p className="text-xs text-neutral">{project.manager_id?.designation}</p>
+            <p className="text-xs text-neutral uppercase tracking-wider font-semibold mb-1">Assigned To</p>
+            {projectPeople(project).map(u => (
+              <p key={u._id} className="text-sm font-medium text-gray-800">
+                {u.name}{u.designation && <span className="text-xs font-normal text-neutral"> · {u.designation}</span>}
+              </p>
+            ))}
           </div>
           <div>
             <p className="text-xs text-neutral uppercase tracking-wider font-semibold mb-1">Timeline</p>

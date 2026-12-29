@@ -42,3 +42,7 @@ export const statusFields = (t) => ({
   actual_hours:       t.actual_hours,
   progress_percent:   t.progress_percent,
 })
+/** Past the due date shown on the card (a task due today is not overdue yet). */
+export const isPastDue = (task) =>
+  !!task.due_date && !task.is_locked && !['completed', 'cancelled'].includes(task.status) &&
+  new Date(task.due_date).setHours(23, 59, 59, 999) < Date.now()

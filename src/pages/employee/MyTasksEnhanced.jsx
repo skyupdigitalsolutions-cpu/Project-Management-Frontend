@@ -9,10 +9,11 @@ import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import {
-  PageHeader, SelectInput, StatusBadge, PriorityBadge,
-  Spinner, EmptyState, StatCard
+  PageHeader, SelectInput,   Spinner, EmptyState, StatCard
 } from '../../components/common/UI'
-import { TaskTime, TaskTimeDetails, TaskActions } from '../../components/common/TaskTime'
+import { TaskTimeDetails, TaskActions } from '../../components/common/TaskTime'
+import { isPastDue } from '../../utils/taskTime'
+import { TaskFacts, StatusPill, Priority, CardLink } from '../../components/common/TaskCardParts'
 
 const STATUSES = ['todo', 'in-progress', 'completed', 'on-hold', 'cancelled']
 
@@ -53,8 +54,8 @@ function RequestPermissionModal({ task, onClose, onSuccess }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-lg overflow-hidden animate-slide-up max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-yellow-50">
+      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-lg overflow-hidden animate-slide-up max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-yellow-50 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-yellow-100 border border-yellow-200 flex items-center justify-center">
               <ShieldAlert size={15} className="text-yellow-600" />
@@ -68,7 +69,7 @@ function RequestPermissionModal({ task, onClose, onSuccess }) {
             <X size={14} />
           </button>
         </div>
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 overflow-y-auto min-h-0">
           <div className="flex items-start gap-3 p-3 rounded-xl bg-red-50 border border-red-200">
             <Lock size={14} className="text-red-500 flex-shrink-0 mt-0.5" />
             <div>
@@ -90,7 +91,7 @@ function RequestPermissionModal({ task, onClose, onSuccess }) {
             <p className="mt-1 text-[11px] text-neutral text-right">{reason.length} chars</p>
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2.5 px-5 py-4 border-t border-gray-100">
+        <div className="flex items-center justify-end gap-2.5 px-5 py-4 border-t border-gray-100 flex-shrink-0">
           <button onClick={onClose} className="btn-secondary text-[16px]">Cancel</button>
           <button
             onClick={handleSubmit}
@@ -165,13 +166,6 @@ function PermissionStatusBanner({ task, onRequestClick }) {
   )
 }
 
-const PRIORITY_DOT = {
-  critical: 'bg-danger',
-  high:     'bg-orange-500',
-  medium:   'bg-warning',
-  low:      'bg-success',
-}
-
 export default function EmployeeMyTasksEnhanced() {
   const [tasks,      setTasks]      = useState([])
   const [loading,    setLoading]    = useState(true)
@@ -186,7 +180,7 @@ export default function EmployeeMyTasksEnhanced() {
     const isLatest = newRequest()
     if (quiet !== true) setLoading(true)
     try {
-      const params = {}
+      const params = { limit: 500 }   // the API returns only 20 unless asked for more
       if (statusF) params.status = statusF
       const { data } = await api.get('/tasks', { params })
       if (!isLatest()) return
@@ -263,10 +257,9 @@ export default function EmployeeMyTasksEnhanced() {
       ) : tasks.length === 0 ? (
         <EmptyState icon={CheckSquare} title="No tasks found" description={statusF ? 'No tasks match this filter' : 'No tasks assigned yet'} />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className={`grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 ${expanded ? 'items-start' : ''}`}>
           {tasks.map(t => {
-            const overdue      = !t.is_locked && t.status !== 'completed' && t.status !== 'cancelled' &&
-                                 (t.is_delayed || (() => { const d = t.effective_due_date || t.due_date; return d && new Date(d) < new Date() })())
+            const overdue      = isPastDue(t)
             const isOpen       = expanded === t._id
             const project      = t.project_id
             const needsPerm    = t.requires_permission && t.permission_status !== 'granted'
@@ -276,84 +269,62 @@ export default function EmployeeMyTasksEnhanced() {
             return (
               <div
                 key={t._id}
-                className={`bg-white rounded-xl border transition-all duration-200 overflow-hidden
-                  ${isBlocked
-                    ? 'border-yellow-200 shadow-sm'
-                    : 'border-gray-200 shadow-sm hover:border-primary/40 hover:shadow-md'}`}
+                className="flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow overflow-hidden"
               >
-                {/* Card column layout */}
-                <div className="flex flex-col gap-2 px-4 py-3">
-                  {/* Row 1: priority dot + title + badges */}
-                  <div className="flex items-start gap-2.5">
-                    <span className={`w-2 h-2 rounded-full flex-shrink-0 mt-1.5 ${PRIORITY_DOT[t.priority] ?? 'bg-neutral'}`} />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-sm font-semibold text-gray-800">{t.title}</span>
-                        <PriorityBadge priority={t.priority} />
-                        <PermissionBadge status={t.permission_status} />
-                        {isBlocked && t.permission_status === 'not_required' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-red-50 border-red-200 text-red-600">
-                            <Lock size={9} /> Blocked
-                          </span>
-                        )}
-                        {t.is_locked && (
-                          <span
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-amber-50 border-amber-200 text-amber-700"
-                            title={t.lock_reason || 'Locked until earlier phases are completed'}
-                          >
-                            <Lock size={9} /> {t.phase_name ? `${t.phase_name} locked` : 'Locked'}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                <div className="flex-1 p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-base font-semibold text-gray-900 leading-snug break-words min-w-0">{t.title}</h3>
+                    <StatusPill status={t.status} />
                   </div>
+                  <p className="mt-1 text-sm text-gray-500 truncate">
+                    {[project?.title, t.module_name].filter(Boolean).join(' · ') || 'No project'}
+                  </p>
 
-                  {/* Row 2: project / module / due date meta */}
-                  <div className="flex items-center gap-2 flex-wrap pl-4">
-                    <span className="text-[16px] text-neutral">{project?.title ?? '—'}</span>
-                    {t.module_name && <span className="text-[16px] text-neutral">· {t.module_name}</span>}
-                    {t.due_date && (
-                      <span className={`text-[16px] font-medium ${overdue ? 'text-danger' : 'text-neutral'}`}>
-                        · Due {format(new Date(t.due_date), 'MMM d')}{overdue && ' ⚠'}
-                      </span>
-                    )}
+                  {t.is_locked && (
+                    <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                      {t.lock_reason || 'Locked until earlier phases are completed'}
+                    </p>
+                  )}
+                  {t.requires_permission && t.permission_status !== 'not_required' && (
+                    <div className="mt-3"><PermissionBadge status={t.permission_status} /></div>
+                  )}
+
+                  <div className="mt-4">
+                    <TaskFacts
+                      task={t}
+                      facts={[
+                        ['Priority', <Priority value={t.priority} />],
+                        ['Due date', t.due_date ? `${format(new Date(t.due_date), 'd MMM yyyy')}${overdue ? ' (overdue)' : ''}` : '—', overdue ? 'text-red-600' : undefined],
+                      ]}
+                    />
                   </div>
+                </div>
 
-                  {/* Time taken / hold time and reason */}
-                  <TaskTime task={t} className="pl-4" />
-
-                  {/* Row 3: controls */}
-                  <div className="flex items-center gap-2 flex-wrap pl-4">
+                <div className="flex items-center justify-between gap-3 flex-wrap px-5 py-3 border-t border-gray-100">
+                  <div className="flex items-center gap-2 flex-wrap">
                     {needsPerm && t.permission_status !== 'pending' && (
                       <button
                         onClick={() => setPermModal(t)}
-                        className="flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-lg font-semibold
-                                   bg-yellow-50 border border-yellow-200 text-yellow-600 hover:bg-yellow-100 transition-all"
+                        className="inline-flex text-xs font-semibold px-3 py-1.5 rounded-lg border border-yellow-300 bg-yellow-50 text-yellow-800 hover:bg-yellow-100 transition-colors"
                       >
-                        <ShieldAlert size={11} /> Request
+                        Request permission
                       </button>
                     )}
-
-                    <StatusBadge status={t.status} />
                     <TaskActions
                       task={t}
                       onChange={fields => applyChange(t._id, fields)}
                       disabled={isBlocked || t.is_locked}
                       title={t.is_locked ? (t.lock_reason || 'Locked until earlier phases are completed') : (isBlocked ? 'Task is blocked — get permission first' : undefined)}
                     />
-
-                    <button
-                      onClick={() => setExpanded(isOpen ? null : t._id)}
-                      className="text-[11px] px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-neutral hover:text-primary hover:border-primary transition-all"
-                    >
-                      {isOpen ? 'Less' : 'Details'}
-                    </button>
                   </div>
+                  <CardLink active={isOpen} aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : t._id)}>
+                    {isOpen ? 'Hide details' : 'Details'}
+                  </CardLink>
                 </div>
 
                 {/* Expanded panel */}
                 {isOpen && (
-                  <div className="px-4 pb-4 border-t border-gray-100 space-y-3 pt-3">
+                  <div className="px-5 py-4 border-t border-gray-100 space-y-4">
                     <TaskTimeDetails task={t} />
 
                     {t.requires_permission && (
@@ -362,21 +333,21 @@ export default function EmployeeMyTasksEnhanced() {
 
                     {t.description && (
                       <div>
-                        <p className="text-[16px] font-semibold text-neutral uppercase tracking-wider mb-1">Task Details</p>
+                        <p className="text-sm font-semibold text-gray-800 mb-1">Task Details</p>
                         <p className="text-sm text-gray-600 leading-relaxed">{t.description}</p>
                       </div>
                     )}
 
                     {project?.description && (
                       <div>
-                        <p className="text-[16px] font-semibold text-neutral uppercase tracking-wider mb-1">Project Context</p>
+                        <p className="text-sm font-semibold text-gray-800 mb-1">Project Context</p>
                         <p className="text-sm text-gray-600 leading-relaxed">{project.extracted_description || project.description}</p>
                       </div>
                     )}
 
                     {deliverables.length > 0 && (
                       <div>
-                        <p className="text-[16px] font-semibold text-neutral uppercase tracking-wider mb-1.5">Expected Deliverables</p>
+                        <p className="text-sm font-semibold text-gray-800 mb-1.5">Expected Deliverables</p>
                         <ul className="space-y-1">
                           {deliverables.map((d, i) => (
                             <li key={i} className="flex items-start gap-2 text-sm text-gray-600">
@@ -390,26 +361,26 @@ export default function EmployeeMyTasksEnhanced() {
 
                     <div className="flex flex-wrap gap-4">
                       {t.start_date && (
-                        <div className="flex items-center gap-1.5 text-[16px] text-neutral">
+                        <div className="flex items-center gap-1.5 text-sm text-gray-500">
                           <Calendar size={11} />Planned start:
                           <span className="text-gray-700 ml-1">{format(new Date(t.start_date), 'MMM d, yyyy')}</span>
                         </div>
                       )}
                       {t.end_date && (
-                        <div className="flex items-center gap-1.5 text-[16px] text-neutral">
+                        <div className="flex items-center gap-1.5 text-sm text-gray-500">
                           <Clock size={11} />Planned end:
                           <span className="text-gray-700 ml-1">{format(new Date(t.end_date), 'MMM d, yyyy')}</span>
                         </div>
                       )}
-                      {t.estimated_days && <div className="text-[16px] text-neutral">Est: <span className="text-gray-700 ml-1">{t.estimated_days}d</span></div>}
-                      {t.required_role   && <div className="text-[16px] text-neutral">Role: <span className="text-gray-700 ml-1">{t.required_role}</span></div>}
+                      {t.estimated_days && <div className="text-sm text-gray-500">Est: <span className="text-gray-700 ml-1">{t.estimated_days}d</span></div>}
+                      {t.required_role   && <div className="text-sm text-gray-500">Role: <span className="text-gray-700 ml-1">{t.required_role}</span></div>}
                     </div>
 
                     {project?._id && (
                       <button
                         onClick={() => openDocument(t._id, project._id)}
                         disabled={docLoading === t._id}
-                        className="inline-flex items-center gap-2 text-[16px] px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-neutral hover:text-primary hover:border-primary transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-neutral hover:text-primary hover:border-primary transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {docLoading === t._id
                           ? <><div className="w-3 h-3 border-2 border-neutral border-t-transparent rounded-full animate-spin" />Loading…</>

@@ -1,12 +1,13 @@
 import { useEffect, useState, useCallback } from 'react'
 import {
   ClipboardList, ChevronDown, ChevronUp, CheckCircle,
-  User, Plus, X, AlertTriangle, Users
+  User, Plus, AlertTriangle, Users
 } from 'lucide-react'
 import api from '../../api/axios'
 import toast from 'react-hot-toast'
 import { format, parseISO } from 'date-fns'
 import { PageHeader, Spinner, EmptyState } from '../../components/common/UI'
+import DailyReportModal from '../../components/common/DailyReportModal'
 import { useAuth } from '../../context/AuthContext'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -92,13 +93,6 @@ function MyReportTab() {
 
   useEffect(() => { load() }, [load])
 
-  const handleTaskChange = (i, val) => {
-    const u = [...form.tasks_completed]; u[i] = val
-    setForm(f => ({ ...f, tasks_completed: u }))
-  }
-  const addTask    = () => setForm(f => ({ ...f, tasks_completed: [...f.tasks_completed, ''] }))
-  const removeTask = (i) => setForm(f => ({ ...f, tasks_completed: f.tasks_completed.filter((_, idx) => idx !== i) }))
-
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!form.summary.trim()) return toast.error('Summary is required')
@@ -150,81 +144,11 @@ function MyReportTab() {
 
       {/* Submit / Edit Form Modal */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-[#1a1f2e] border border-gray-200 rounded-xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between p-5 border-b border-gray-200">
-              <div>
-                <h2 className="text-base font-semibold text-gray-800">
-                  {todayReport ? 'Update Daily Report' : 'Submit Daily Report'}
-                </h2>
-                <p className="text-[16px] text-neutral mt-0.5">{format(new Date(), 'MMMM d, yyyy')} · Visible to Admin</p>
-              </div>
-              <button onClick={() => setShowForm(false)} className="text-neutral hover:text-gray-800 transition-colors">
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="p-5 space-y-5">
-              {/* Summary */}
-              <div>
-                <label className="block text-[16px] font-semibold text-neutral uppercase tracking-wider mb-1.5">
-                  Work Summary <span className="text-red-400">*</span>
-                </label>
-                <textarea value={form.summary} onChange={e => setForm(f => ({ ...f, summary: e.target.value }))}
-                  rows={3} maxLength={2000} placeholder="Describe what you worked on today..."
-                  className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 placeholder-slate-600 focus:outline-none focus:border-brand-500 resize-none" />
-                <p className="text-[16px] text-neutral mt-1 text-right">{form.summary.length}/2000</p>
-              </div>
-
-              {/* Tasks */}
-              <div>
-                <label className="block text-[16px] font-semibold text-neutral uppercase tracking-wider mb-1.5">Tasks Completed</label>
-                <div className="space-y-2">
-                  {form.tasks_completed.map((task, i) => (
-                    <div key={i} className="flex gap-2 items-center">
-                      <span className="text-neutral text-[16px] w-4 text-right">{i + 1}.</span>
-                      <input value={task} onChange={e => handleTaskChange(i, e.target.value)}
-                        placeholder={`Task ${i + 1}...`}
-                        className="flex-1 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 placeholder-slate-600 focus:outline-none focus:border-brand-500" />
-                      {form.tasks_completed.length > 1 && (
-                        <button type="button" onClick={() => removeTask(i)} className="text-neutral hover:text-red-400 transition-colors">
-                          <X size={14} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <button type="button" onClick={addTask} className="mt-2 text-[16px] text-primary hover:text-primary flex items-center gap-1">
-                  <Plus size={12} /> Add task
-                </button>
-              </div>
-
-              {/* Blockers */}
-              <div>
-                <label className="block text-[16px] font-semibold text-neutral uppercase tracking-wider mb-1.5">Blockers / Issues</label>
-                <textarea value={form.blockers} onChange={e => setForm(f => ({ ...f, blockers: e.target.value }))}
-                  rows={2} placeholder="Any blockers or challenges? (optional)"
-                  className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 placeholder-slate-600 focus:outline-none focus:border-brand-500 resize-none" />
-              </div>
-
-              {/* Plan for tomorrow */}
-              <div>
-                <label className="block text-[16px] font-semibold text-neutral uppercase tracking-wider mb-1.5">Plan for Tomorrow</label>
-                <textarea value={form.plan_for_tomorrow} onChange={e => setForm(f => ({ ...f, plan_for_tomorrow: e.target.value }))}
-                  rows={2} placeholder="What do you plan to work on tomorrow? (optional)"
-                  className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 placeholder-slate-600 focus:outline-none focus:border-brand-500 resize-none" />
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setShowForm(false)} className="btn-secondary flex-1">Cancel</button>
-                <button type="submit" disabled={submitting} className="btn-primary flex-1 gap-2 flex items-center justify-center">
-                  {submitting && <Spinner size="sm" />}
-                  {todayReport ? 'Update Report' : 'Submit to Admin'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <DailyReportModal
+          form={form} setForm={setForm} isUpdate={!!todayReport} submitting={submitting}
+          note="Visible to Admin" submitLabel="Submit to Admin"
+          onSubmit={handleSubmit} onClose={() => setShowForm(false)}
+        />
       )}
 
       {/* History */}

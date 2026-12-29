@@ -40,7 +40,7 @@ export default function ManagerTasks() {
     const isLatest = newRequest()
     if (quiet !== true) setLoading(true)
     try {
-      const params = {}
+      const params = { limit: 500 }   // the API returns only 20 unless asked for more
       if (statusF) params.status     = statusF
       if (priF)    params.priority   = priF
       if (projF)   params.project_id = projF

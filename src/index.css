@@ -27,6 +27,10 @@
   ::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
 }
 
+/* Popups sit inside spaced page sections; without this the page's spacing pushes
+   the dark backdrop down and leaves a white strip at the top. */
+.modal-overlay, .fixed.inset-0 { margin: 0 !important; }
+
 @layer components {
   .card {
     @apply bg-white rounded-2xl shadow-md p-4 sm:p-6;
@@ -131,7 +135,7 @@
   }
 
   .modal-box {
-    @apply bg-white rounded-2xl shadow-lg w-full max-w-lg animate-slide-up
+    @apply bg-white rounded-2xl shadow-lg w-full animate-slide-up
            max-h-[90vh] flex flex-col overflow-hidden;
   }
 }

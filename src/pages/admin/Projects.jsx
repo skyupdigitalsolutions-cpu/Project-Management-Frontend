@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import api from '../../api/axios'
 import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
+import { projectPeopleLabel } from '../../utils/projectPeople'
+import PeoplePicker from '../../components/common/PeoplePicker'
 import toast from 'react-hot-toast'
 import { departmentsForTypes, normDept } from '../../utils/projectTypeDepartments'
 import { format } from 'date-fns'
@@ -88,7 +90,7 @@ const emptyAssignment = () => ({
 })
 
 const emptyProject = () => ({
-  title: '', description: '', manager_id: '',
+  title: '', description: '', assignees: [],
   priority: 'medium', project_types: [],
   start_date: '', end_date: '', status: 'planning',
 })
@@ -461,7 +463,7 @@ function ReferenceDocField({ docFile, setDocFile }) {
 }
 
 // ─── Step 1: Project Info ─────────────────────────────────────────────────────
-function ProjectInfoStep({ project, updateProject, managers, docFile, setDocFile }) {
+function ProjectInfoStep({ project, updateProject, people, docFile, setDocFile }) {
   return (
     <SectionCard>
       <SectionHeader icon={Hash} title="Project Info" subtitle="Core details about this project" />
@@ -499,11 +501,9 @@ function ProjectInfoStep({ project, updateProject, managers, docFile, setDocFile
               {PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
             </select>
           </Field>
-          <Field label="Assign Manager" required>
-            <select value={project.manager_id} onChange={e => updateProject('manager_id', e.target.value)} className={inputCls} style={inputStyle}>
-              <option value="">— Select a manager —</option>
-              {managers.map(m => <option key={m._id} value={m._id}>{m.name} ({m.designation})</option>)}
-            </select>
+          <Field label="Assign To" required>
+            <PeoplePicker multiple align="right" people={people} value={project.assignees}
+              onChange={ids => updateProject('assignees', ids)} placeholder="Managers or employees" />
           </Field>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1427,6 +1427,7 @@ function ReviewStep({ project, clientId, clients, assignments, assignMode, docFi
           <Row label="Title"       value={project.title} />
           <Row label="Types"       value={typesLabel} />
           <Row label="Priority"    value={project.priority?.charAt(0).toUpperCase() + project.priority?.slice(1)} />
+          <Row label="Assigned To" value={project.assignees.map(id => employees.find(e => e._id === id)?.name).filter(Boolean).join(', ')} />
           <Row label="Start Date"  value={project.start_date} />
           <Row label="End Date"    value={project.end_date} />
           <Row label="Assign Mode" value={assignMode === 'auto_template' ? '⚡ Auto-Generate from Template' : '✋ Manual Assignment'} />
@@ -1512,7 +1513,6 @@ export default function AdminProjects() {
   const [deleting, setDeleting] = useState(false)
   const [view,     setView]     = useState('list')
 
-  const [managers,       setManagers]       = useState([])
   const [clients,        setClients]        = useState([])
   const [clientsLoading, setClientsLoading] = useState(false)
   const [clientId,       setClientId]       = useState('')
@@ -1555,7 +1555,6 @@ export default function AdminProjects() {
 
   useEffect(() => { load() }, [load])
   useLiveUpdates(['projects'], () => load(true))
-  useEffect(() => { api.get('/users?role=manager&active=true&limit=500').then(r => setManagers((r.data.data || []).filter(u => u && u.status !== 'inactive'))).catch(console.error) }, [])
 
   useEffect(() => {
     if (view !== 'create') return
@@ -1637,7 +1636,7 @@ export default function AdminProjects() {
       if (!project.title)                 return 'Project title is required.'
       if (!project.description)           return 'Project description is required.'
       if (!project.project_types?.length) return 'Select at least one project type.'
-      if (!project.manager_id)            return 'Please assign a manager to the project.'
+      if (!project.assignees.length)      return 'Please assign the project to at least one person.'
       if (!project.start_date)            return 'Start date is required.'
       if (!project.end_date)              return 'End date is required.'
       if (new Date(project.end_date) <= new Date(project.start_date)) return 'End date must be after start date.'
@@ -1741,7 +1740,7 @@ export default function AdminProjects() {
           ...rest,
           project_type: project_types[0] ?? 'other',
           project_types,
-          clientId,
+          client_id: clientId,
           // Persist the selected team so backend auto-generation/assignment
           // only considers these people (fixes tasks leaking to everyone).
           team_members: selectedTeamIds,
@@ -1776,7 +1775,7 @@ export default function AdminProjects() {
 
   function renderStepContent() {
     switch (currentStep) {
-      case 1: return <ProjectInfoStep project={project} updateProject={updateProject} managers={managers} docFile={docFile} setDocFile={setDocFile} />
+      case 1: return <ProjectInfoStep project={project} updateProject={updateProject} people={employees} docFile={docFile} setDocFile={setDocFile} />
       case 2: return <ClientStep clientId={clientId} setClientId={setClientId} clients={clients} clientsLoading={clientsLoading} />
       case 3: return (
         <TeamAndTasksStep
@@ -1855,7 +1854,7 @@ export default function AdminProjects() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {projects.map(p => {
-            const clientName = p.clientId?.companyName || p.client_info?.company || p.client_info?.companyName
+            const clientName = p.client_id?.companyName || p.client_info?.company || p.client_info?.companyName
             return (
               <div key={p._id} className="rounded-xl p-4 flex flex-col group transition-all hover:translate-y-[-1px] hover:shadow-md" style={cardStyle}>
                 <div className="flex items-start justify-between mb-3">
@@ -1869,14 +1868,14 @@ export default function AdminProjects() {
                 <h3 className="font-semibold text-gray-900 text-sm mb-1 line-clamp-1">{p.title}</h3>
                 {clientName && (
                   <p className="text-xs text-blue-500 mb-1 flex items-center gap-1">
-                    <Building2 size={10} /> {clientName}{p.clientId?.industry && <span className="text-gray-400">· {p.clientId.industry}</span>}
+                    <Building2 size={10} /> {clientName}
                   </p>
                 )}
                 <p className="text-xs text-gray-400 line-clamp-2 mb-4 flex-1 leading-relaxed">{p.description}</p>
                 <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                   <div className="flex items-center gap-1.5 text-xs text-gray-500 min-w-0">
                     <div className="w-5 h-5 rounded bg-emerald-50 flex items-center justify-center flex-shrink-0"><Users size={9} className="text-emerald-500" /></div>
-                    <span className="truncate">{p.manager_id?.name ?? 'No manager'}</span>
+                    <span className="truncate">{projectPeopleLabel(p)}</span>
                   </div>
                   <span className="text-xs text-gray-400 font-mono flex items-center gap-1 flex-shrink-0">
                     <Calendar size={10} />{p.end_date ? format(new Date(p.end_date), 'MMM d, yyyy') : '—'}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { RefreshCw, FolderKanban, Eye, Users, CheckSquare, Clock, AlertTriangle } from 'lucide-react'
 import api from '../../api/axios'
 import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
+import { projectPeopleLabel } from '../../utils/projectPeople'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import { PageHeader, SelectInput, StatusBadge, PriorityBadge, Spinner, EmptyState } from '../../components/common/UI'
@@ -164,7 +165,7 @@ export default function EmployeeProjects() {
                 {/* Footer */}
                 <div className="flex items-center justify-between text-[16px] text-neutral pt-3 border-t border-gray-100">
                   <span className="flex items-center gap-1">
-                    <Users size={11} /> {p.manager_id?.name ?? '—'}
+                    <Users size={11} /> {projectPeopleLabel(p)}
                   </span>
                   <span className={`font-mono flex items-center gap-1 ${overdue ? 'text-red-400' : ''}`}>
                     {overdue && <AlertTriangle size={10} />}

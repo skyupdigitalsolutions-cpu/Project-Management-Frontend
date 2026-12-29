@@ -149,12 +149,12 @@ function Composer({ initial, onClose, onSent }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
           <h3 className="font-semibold text-gray-800">{initial.heading || 'New message'}</h3>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 text-neutral"><X size={18} /></button>
         </div>
-        <div className="p-5 space-y-3 overflow-y-auto">
+        <div className="p-5 space-y-3 overflow-y-auto min-h-0">
           <input value={to} onChange={e => setTo(e.target.value)} placeholder="To (comma-separated)"
             className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           <input value={cc} onChange={e => setCc(e.target.value)} placeholder="Cc (optional)"

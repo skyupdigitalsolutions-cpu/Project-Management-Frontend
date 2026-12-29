@@ -19,19 +19,13 @@ import api from '../../api/axios'
 import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import {
-  Clock, Calendar, CheckCircle2, Circle, AlertTriangle,
-  Loader2, RefreshCw, BarChart2, ArrowRight, Lock,
+  CheckCircle2, AlertTriangle, Loader2, RefreshCw, BarChart2,
 } from 'lucide-react'
-import { TaskTime, TaskTimeDetails, TaskActions } from '../../components/common/TaskTime'
+import { TaskTimeDetails, TaskActions, hasTimeHistory } from '../../components/common/TaskTime'
+import { isPastDue } from '../../utils/taskTime'
+import { TaskFacts, StatusPill, Priority, CardLink } from '../../components/common/TaskCardParts'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-
-const PRIORITY_DOT = {
-  critical: 'bg-red-500',
-  high:     'bg-orange-500',
-  medium:   'bg-yellow-500',
-  low:      'bg-gray-400',
-}
 
 function fmt(date) {
   if (!date) return '—'
@@ -48,17 +42,6 @@ function isToday(date) {
   const d = new Date(date)
   const t = new Date()
   return d.getDate() === t.getDate() && d.getMonth() === t.getMonth() && d.getFullYear() === t.getFullYear()
-}
-
-function isOverdue(task) {
-  if (task.status === 'completed' || task.status === 'cancelled') return false
-  if (task.is_locked) return false                     // clock hasn't started yet
-  if (task.is_delayed) return true                     // server already flagged it
-  // For phased tasks the deadline is unlocked_at + duration (effective_due_date);
-  // fall back to the static due_date for everything else.
-  const deadline = task.effective_due_date || task.due_date
-  if (!deadline) return false
-  return new Date(deadline) < new Date()
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -106,7 +89,7 @@ export default function EmployeeTaskDashboard() {
     return start > today
   }).sort((a,b) => new Date(a.start_date) - new Date(b.start_date))
 
-  const overdueTasks = tasks.filter(isOverdue)
+  const overdueTasks = tasks.filter(isPastDue)
 
   // ─── Daily capacity ────────────────────────────────────────────────────────
   const dailyCap = user.dailyWorkingHours || 8
@@ -261,114 +244,60 @@ function SummaryCard({ label, value, sub, color, active, onClick }) {
 // ─── Task Card ────────────────────────────────────────────────────────────────
 
 function TaskCard({ task, onChange }) {
-  const overdue = isOverdue(task)
+  const [showHistory, setShowHistory] = useState(false)
+  const overdue = isPastDue(task)
   const needsPermission = task.status === 'blocked' || (task.requires_permission && task.permission_status !== 'granted')
 
   return (
-    <div className={`bg-white rounded-xl border transition-all ${
-      overdue ? 'border-red-200' :
-      task.status === 'completed' ? 'border-green-200 opacity-70' :
-      task.status === 'in-progress' ? 'border-blue-300' : 'border-gray-200'
-    }`}>
-      <div className="p-4">
-        <div className="flex items-start gap-3">
-          {/* Status icon */}
-          <div className="mt-0.5 flex-shrink-0">
-            {task.status === 'completed'
-              ? <CheckCircle2 className="w-5 h-5 text-green-500" />
-              : <Circle className={`w-5 h-5 ${task.status === 'in-progress' ? 'text-blue-500' : 'text-gray-300'}`} />
-            }
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+      <div className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold text-gray-900 leading-snug break-words">{task.title}</h3>
+            <p className="mt-1 text-sm text-gray-500 truncate">
+              {[task.project_id?.title, task.assignment_id?.title].filter(Boolean).join(' · ') || 'No project'}
+            </p>
           </div>
-
-          <div className="flex-1 min-w-0">
-            {/* Title + priority */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className={`font-semibold text-sm ${task.status === 'completed' ? 'line-through text-gray-400' : 'text-gray-800'}`}>
-                {task.title}
-              </h3>
-              <div className={`w-2 h-2 rounded-full flex-shrink-0 ${PRIORITY_DOT[task.priority] || 'bg-gray-400'}`} title={task.priority} />
-              {overdue && (
-                <span className="flex items-center gap-0.5 text-[16px] text-red-600 font-medium">
-                  <AlertTriangle className="w-3 h-3" /> Overdue
-                </span>
-              )}
-              {task.is_locked && (
-                <span
-                  className="flex items-center gap-0.5 text-[16px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 font-medium"
-                  title={task.lock_reason || 'Locked until earlier phases are completed'}
-                >
-                  <Lock className="w-3 h-3" /> Locked
-                </span>
-              )}
-            </div>
-
-            {/* Project / assignment */}
-            {task.project_id?.title && (
-              <p className="text-[16px] text-gray-400 mt-0.5 truncate">
-                {task.project_id.title}
-                {task.assignment_id?.title && <> · {task.assignment_id.title}</>}
-              </p>
-            )}
-
-            {/* Meta row */}
-            <div className="flex items-center gap-3 mt-2 text-[16px] text-gray-500 flex-wrap">
-              {task.estimated_hours && (
-                <span className="flex items-center gap-1">
-                  <Clock className="w-3 h-3" /> {task.estimated_hours}h estimated
-                </span>
-              )}
-              {(task.start_date || task.end_date) && (
-                <span className="flex items-center gap-1">
-                  <Calendar className="w-3 h-3" />
-                  {fmt(task.start_date)} <ArrowRight className="w-3 h-3" /> {fmt(task.end_date)}
-                </span>
-              )}
-              {task.due_date && (
-                <span className={`flex items-center gap-1 ${overdue ? 'text-red-500 font-medium' : ''}`}>
-                  Due: {fmtFull(task.due_date)}
-                </span>
-              )}
-            </div>
-
-            {/* Time taken / hold time and reasons */}
-            <div className="mt-2 space-y-2">
-              <TaskTime task={task} />
-              <TaskTimeDetails task={task} />
-            </div>
-
-            {/* Description */}
-            {task.description && (
-              <p className="text-[16px] text-gray-400 mt-2 line-clamp-2">{task.description}</p>
-            )}
-          </div>
+          <StatusPill status={task.status} />
         </div>
+        {task.description && <p className="mt-2 text-sm text-gray-600 line-clamp-2">{task.description}</p>}
+        {task.is_locked && (
+          <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            {task.lock_reason || 'Locked until earlier phases are completed'}
+          </p>
+        )}
 
-        {/* Status action */}
-        {task.is_locked ? (
-          <div className="mt-3 flex justify-end">
-            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[16px] font-medium bg-amber-50 text-amber-700 border border-amber-200"
-                  title={task.lock_reason || ''}>
-              <Lock className="w-3 h-3" /> {task.phase_name ? `${task.phase_name} locked` : 'Locked'}
-            </span>
-          </div>
-        ) : (
-          <div className="mt-3 flex justify-end">
+        <div className="mt-4">
+          <TaskFacts
+            task={task} className="grid-cols-2 sm:grid-cols-3"
+            facts={[
+              ['Priority',  <Priority value={task.priority} />],
+              ['Schedule',  task.start_date || task.end_date ? `${fmt(task.start_date)} – ${fmt(task.end_date)}` : '—'],
+              ['Due date',  task.due_date ? `${fmtFull(task.due_date)}${overdue ? ' (overdue)' : ''}` : '—', overdue ? 'text-red-600' : undefined],
+              ['Estimated', task.estimated_hours ? `${task.estimated_hours}h` : '—'],
+            ]}
+          />
+        </div>
+      </div>
+
+      {(!task.is_locked || hasTimeHistory(task)) && (
+        <div className="flex items-center justify-between gap-3 flex-wrap px-5 py-3 border-t border-gray-100">
+          {task.is_locked ? <span /> : (
             <TaskActions
               task={task}
               onChange={onChange}
               disabled={needsPermission}
               title={needsPermission ? 'Task is blocked — get permission first' : undefined}
             />
-          </div>
-        )}
-      </div>
-
-      {/* In-progress indicator */}
-      {task.status === 'in-progress' && (
-        <div className="h-1 bg-blue-100 rounded-b-xl overflow-hidden">
-          <div className="h-full bg-blue-500 w-1/3 animate-pulse rounded-full" />
+          )}
+          {hasTimeHistory(task) && (
+            <CardLink active={showHistory} aria-expanded={showHistory} onClick={() => setShowHistory(v => !v)}>
+              {showHistory ? 'Hide time history' : 'Time history'}
+            </CardLink>
+          )}
         </div>
       )}
+      {showHistory && <div className="px-5 pb-5"><TaskTimeDetails task={task} /></div>}
     </div>
   )
 }
