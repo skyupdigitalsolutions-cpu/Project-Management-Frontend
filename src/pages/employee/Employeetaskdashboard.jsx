@@ -273,7 +273,7 @@ function TaskCard({ task, onChange }) {
             facts={[
               ['Priority',  <Priority value={task.priority} />],
               ['Schedule',  task.start_date || task.end_date ? `${fmt(task.start_date)} – ${fmt(task.end_date)}` : '—'],
-              ['Due date',  task.due_date ? `${fmtFull(task.due_date)}${overdue ? ' (overdue)' : ''}` : '—', overdue ? 'text-red-600' : undefined],
+              ['Tentative date',  task.due_date ? `${fmtFull(task.due_date)}${overdue ? ' (overdue)' : ''}` : '—', overdue ? 'text-red-600' : undefined],
               ['Estimated', task.estimated_hours ? `${task.estimated_hours}h` : '—'],
             ]}
           />

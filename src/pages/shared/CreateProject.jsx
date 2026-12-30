@@ -210,6 +210,9 @@ export default function CreateProject({ editMode = false }) {
 
   const selectedClient = clientList.find(c => c._id === clientId) ?? null
 
+  const allTypes = PROJECT_TYPES.every(t => projectData.project_types.includes(t.value))
+  const toggleAllTypes = () => pd('project_types', allTypes ? [] : PROJECT_TYPES.map(t => t.value))
+
   const toggleType = (val) => {
     pd('project_types', projectData.project_types.includes(val)
       ? projectData.project_types.filter(t => t !== val)
@@ -247,7 +250,7 @@ export default function CreateProject({ editMode = false }) {
   function validateStep(s) {
     if (s === 1) {
       if (!projectData.title)      return 'Project title is required.'
-      if (!projectData.assignees.length) return 'Please assign the project to at least one person.'
+      if (!projectData.assignees.length) return 'Please select a supervisor.'
       if (!projectData.start_date) return 'Start date is required.'
       if (!projectData.end_date)   return 'End date is required.'
     }
@@ -383,9 +386,9 @@ export default function CreateProject({ editMode = false }) {
                   onChange={e => pd('description', e.target.value)} placeholder="What is this project about?" />
               </FormField>
 
-              <FormField label="Assign To *">
+              <FormField label="Supervisor *">
                 <PeoplePicker multiple people={[...managers, ...employees]} value={projectData.assignees}
-                  onChange={ids => pd('assignees', ids)} placeholder="Managers or employees" />
+                  onChange={ids => pd('assignees', ids)} placeholder="Select supervisor" />
               </FormField>
 
               <FormField label="Priority">
@@ -417,7 +420,12 @@ export default function CreateProject({ editMode = false }) {
 
             {/* Project Types */}
             <div>
-              <p className="text-sm font-semibold text-gray-700 mb-3">Project Type(s)</p>
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <p className="text-sm font-semibold text-gray-700">Project Type(s)</p>
+                <button type="button" onClick={toggleAllTypes} className="text-sm font-medium text-primary hover:underline">
+                  {allTypes ? 'Clear all' : 'Select all'}
+                </button>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {PROJECT_TYPES.map(t => (
                   <button key={t.value} onClick={() => toggleType(t.value)}
@@ -659,7 +667,7 @@ export default function CreateProject({ editMode = false }) {
                         onChange={e => updateTask(assign._tempId, task._tempId, 'priority', e.target.value)}>
                         {PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
                       </select>
-                      <input className="input text-sm py-1.5" type="date" value={task.due_date}
+                      <input className="input text-sm py-1.5" type="date" title="Tentative date" aria-label="Tentative date" value={task.due_date}
                         onChange={e => updateTask(assign._tempId, task._tempId, 'due_date', e.target.value)} />
                       <button onClick={() => removeTask(assign._tempId, task._tempId)}
                         className="p-1 text-red-400 hover:bg-red-50 rounded justify-self-end transition-colors">

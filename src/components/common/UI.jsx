@@ -75,12 +75,12 @@ export const StatCard = ({ label, value, icon: Icon, color = 'primary', trend })
 
 // ─── Modal wrapper ────────────────────────────────────────────────────────────
 // The scrolling part sits inside the rounded box, so scrollbars never stick out.
-const MODAL_SIZE = { md: 'max-w-lg', lg: 'max-w-2xl' }
+const MODAL_SIZE = { md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-3xl' }
 export const Modal = ({ open, onClose, title, subtitle, children, footer, size = 'md', closeOnOverlay = true }) => {
   if (!open) return null
   return (
     <div className="modal-overlay" onClick={closeOnOverlay ? onClose : undefined}>
-      <div className={`modal-box ${MODAL_SIZE[size]}`} onClick={e => e.stopPropagation()}>
+      <div className={`modal-box ${MODAL_SIZE[size] ?? MODAL_SIZE.md}`} onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-gray-100 flex-shrink-0">
           <div className="pr-2 min-w-0">
             <h2 className="text-base font-semibold text-gray-800 truncate">{title}</h2>

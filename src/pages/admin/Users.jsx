@@ -780,7 +780,7 @@ export default function AdminUsers() {
           </div>
         }
       >
-        <div className="flex border-b border-gray-100 mb-4 -mx-1 overflow-x-auto">
+        <div className="sticky -top-5 z-10 bg-white flex border-b border-gray-100 -mt-5 mb-4 -mx-1 overflow-x-auto">
           {formTabs.map(t => (
             <button
               key={t.id}
@@ -795,7 +795,7 @@ export default function AdminUsers() {
           ))}
         </div>
 
-        <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+        <div className="space-y-4">
           {formTab === 'basic' && (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

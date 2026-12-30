@@ -1,4 +1,4 @@
-/** Who a project is assigned to. Projects made before "Assign To" only have a manager. */
+/** The project's supervisors (managers or employees). Older projects only have a manager. */
 export const projectPeople = (project) =>
   project?.assignees?.length ? project.assignees : [project?.manager_id].filter(Boolean)
 

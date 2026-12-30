@@ -214,7 +214,7 @@ export default function WorkflowDashboard() {
                         </div>
                         <p className="text-[16px] text-gray-500">
                           Assigned to: <strong className="text-gray-700">{task.assigned_to?.name || "—"}</strong> ·
-                          Due: <strong className="text-red-600">{new Date(task.due_date).toLocaleDateString()}</strong>
+                          Tentative date: <strong className="text-red-600">{new Date(task.due_date).toLocaleDateString()}</strong>
                         </p>
                         {task.delay_reason && (
                           <p className="mt-1 text-[16px] text-red-600 rounded px-2 py-1 bg-red-100">
@@ -268,7 +268,7 @@ export default function WorkflowDashboard() {
                         )}
                         <p className="text-[16px] text-gray-400 mt-1">
                           Project: <strong className="text-gray-600">{task.project_id?.title || "—"}</strong>
-                          {task.due_date && <span> · Due {new Date(task.due_date).toLocaleDateString()}</span>}
+                          {task.due_date && <span> · Tentative date: {new Date(task.due_date).toLocaleDateString()}</span>}
                         </p>
                       </div>
                       <div className="flex gap-2">
@@ -335,7 +335,7 @@ export default function WorkflowDashboard() {
               <p className="text-[16px] text-gray-400 mt-1">{delayReason.length}/10 min characters</p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">New Due Date (optional)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">New Tentative Date (optional)</label>
               <input
                 type="date"
                 value={newDueDate}
@@ -405,7 +405,7 @@ function TaskRow({ task, onLogDelay }) {
           )}
         </div>
         <p className="text-[16px] text-gray-400 mt-0.5">
-          {task.assigned_to?.name || "Unassigned"} · Due {new Date(task.due_date).toLocaleDateString()}
+          {task.assigned_to?.name || "Unassigned"} · Tentative date: {new Date(task.due_date).toLocaleDateString()}
         </p>
       </div>
       <div className="flex items-center gap-2 shrink-0">

@@ -294,7 +294,7 @@ export default function EmployeeMyTasksEnhanced() {
                       task={t}
                       facts={[
                         ['Priority', <Priority value={t.priority} />],
-                        ['Due date', t.due_date ? `${format(new Date(t.due_date), 'd MMM yyyy')}${overdue ? ' (overdue)' : ''}` : '—', overdue ? 'text-red-600' : undefined],
+                        ['Tentative date', t.due_date ? `${format(new Date(t.due_date), 'd MMM yyyy')}${overdue ? ' (overdue)' : ''}` : '—', overdue ? 'text-red-600' : undefined],
                       ]}
                     />
                   </div>

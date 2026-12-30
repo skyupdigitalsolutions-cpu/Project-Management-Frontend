@@ -163,7 +163,7 @@ export default function ProjectDetail() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mt-5 pt-5 border-t border-gray-100">
           <div>
-            <p className="text-xs text-neutral uppercase tracking-wider font-semibold mb-1">Assigned To</p>
+            <p className="text-xs text-neutral uppercase tracking-wider font-semibold mb-1">Supervisor</p>
             {projectPeople(project).map(u => (
               <p key={u._id} className="text-sm font-medium text-gray-800">
                 {u.name}{u.designation && <span className="text-xs font-normal text-neutral"> · {u.designation}</span>}

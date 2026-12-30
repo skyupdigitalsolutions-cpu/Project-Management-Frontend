@@ -284,7 +284,7 @@ function ImportResultPanel({ result, showInvalid, toggleInvalid }) {
           <table className="min-w-full text-xs">
             <thead className="bg-green-50">
               <tr>
-                {['Title','Priority','Status','Assigned To','Due Date'].map(h => (
+                {['Title','Priority','Status','Assigned To','Tentative Date'].map(h => (
                   <th key={h} className="text-left px-3 py-2 font-semibold text-gray-600 uppercase tracking-wide text-[10px]">{h}</th>
                 ))}
               </tr>

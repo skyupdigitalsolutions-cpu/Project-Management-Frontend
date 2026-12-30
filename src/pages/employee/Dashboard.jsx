@@ -559,7 +559,7 @@ export default function EmployeeDashboard() {
                         <p className="text-xs text-neutral mt-0.5">
                           {t.project_id?.title ?? 'No project'} ·
                           <span className={overdue ? ' text-red-400' : ''}>
-                            {t.due_date ? ` Due ${format(new Date(t.due_date), 'MMM d')}` : ''}
+                            {t.due_date ? ` Tentative date: ${format(new Date(t.due_date), 'MMM d')}` : ''}
                           </span>
                         </p>
                         <TaskTime task={t} className="mt-1" />

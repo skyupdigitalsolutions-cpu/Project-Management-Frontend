@@ -131,7 +131,7 @@ export default function ManagerTasks() {
           <table className="w-full">
             <thead className="bg-gray-100/50">
               <tr>
-                {['Task','Project','Assigned To','Priority','Status','Time','Due Date','Actions'].map(h => (
+                {['Task','Project','Assigned To','Priority','Status','Time','Tentative Date','Actions'].map(h => (
                   <th key={h} className="table-header text-left">{h}</th>
                 ))}
               </tr>
@@ -242,7 +242,7 @@ export default function ManagerTasks() {
               <input className="input" maxLength={500} value={form.hold_reason ?? ''} onChange={e => f('hold_reason', e.target.value)} placeholder="Why is this task on hold?" />
             </FormField>
           )}
-          <FormField label="Due Date"><input className="input" type="date" value={form.due_date} onChange={e => f('due_date', e.target.value)} /></FormField>
+          <FormField label="Tentative Date"><input className="input" type="date" value={form.due_date} onChange={e => f('due_date', e.target.value)} /></FormField>
         </div>
       </Modal>
 

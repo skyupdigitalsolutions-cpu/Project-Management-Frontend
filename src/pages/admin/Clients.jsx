@@ -698,12 +698,12 @@ export default function Clients() {
         }
       >
         {/* Stepper tabs */}
-        <div className="flex border-b border-gray-100 mb-4 -mx-1 overflow-x-auto">
+        <div className="sticky -top-5 z-10 bg-white flex border-b border-gray-100 -mt-5 mb-4 -mx-1 overflow-x-auto">
           {formTabs.map(t => (
             <button
               key={t.id}
               onClick={() => setFormTab(t.id)}
-              className={`flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
+              className={`flex items-center gap-1.5 px-2 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
                 formTab === t.id
                   ? 'border-primary text-primary'
                   : 'border-transparent text-gray-400 hover:text-gray-600'
@@ -717,7 +717,7 @@ export default function Clients() {
           ))}
         </div>
 
-        <div className="space-y-4 max-h-[58vh] overflow-y-auto pr-1">
+        <div className="space-y-4">
 
           {/* ── 1. BASIC ── */}
           {formTab === 'basic' && (

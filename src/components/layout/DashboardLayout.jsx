@@ -356,7 +356,7 @@ export default function DashboardLayout() {
     <div className="flex h-screen overflow-hidden bg-gray-50 font-poppins">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col bg-white border-r border-gray-200 flex-shrink-0 shadow-sm transition-all duration-300 relative ${collapsed ? "w-16" : "w-60"}`}
+        className={`hidden lg:flex flex-col bg-white border-r border-gray-200 flex-shrink-0 shadow-sm transition-all duration-300 relative isolate ${collapsed ? "w-16" : "w-60"}`}
       >
         <SidebarContent isCollapsed={collapsed} />
         {/* Collapse toggle */}

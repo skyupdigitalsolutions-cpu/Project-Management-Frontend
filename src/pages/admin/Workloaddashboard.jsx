@@ -156,7 +156,7 @@ export default function WorkloadDashboard() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-gray-800 truncate">{task.title}</p>
                   <p className="text-[16px] text-gray-400">
-                    {task.assigned_to?.name || '—'} · Due: {fmt(task.due_date)}
+                    {task.assigned_to?.name || '—'} · Tentative date: {fmt(task.due_date)}
                   </p>
                 </div>
                 <div className="ml-3 flex items-center gap-2">

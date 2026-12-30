@@ -200,7 +200,7 @@ export default function ExcelTaskTable({ projectId, tasks: externalTasks, onTask
           <table className="min-w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
-                {['Task / Subtask','Module','Role & Dept','Priority','Status','Time','Assigned To','Due Date',''].map(h => (
+                {['Task / Subtask','Module','Role & Dept','Priority','Status','Time','Assigned To','Tentative Date',''].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">
                     {h}
                   </th>
@@ -313,7 +313,7 @@ export default function ExcelTaskTable({ projectId, tasks: externalTasks, onTask
                       )}
                     </td>
 
-                    {/* Due Date */}
+                    {/* Tentative Date */}
                     <td className="px-4 py-3">
                       <span className={`text-xs font-mono ${overdue ? 'text-red-500 font-semibold' : 'text-gray-500'}`}>
                         {task.due_date ? format(new Date(task.due_date), 'MMM d, yyyy') : '—'}

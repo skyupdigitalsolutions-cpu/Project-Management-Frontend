@@ -47,6 +47,7 @@ const CREATE_STEPS = [
   { n: 4, key: 'review',       label: 'Review',       icon: CheckCircle2 },
 ]
 
+const SELECT_ALL = { value: '__all__', label: 'Select all' }   // checkbox only, never saved
 const PROJECT_TYPES = [
   { value: 'social_media_marketing', label: 'Social Media Marketing' },
   { value: 'mobile_app', label: 'Mobile App' },
@@ -479,17 +480,22 @@ function ProjectInfoStep({ project, updateProject, people, docFile, setDocFile }
           <div className="sm:col-span-2 xl:col-span-1">
             <Field label="Project Type" required>
               <div className="rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 bg-white border border-gray-200">
-                {PROJECT_TYPES.map(pt => {
-                  const checked = project.project_types?.includes(pt.value) ?? false
+                {[SELECT_ALL, ...PROJECT_TYPES].map(pt => {
+                  const isAll    = pt === SELECT_ALL
+                  const selected = project.project_types || []
+                  const checked  = isAll ? PROJECT_TYPES.every(t => selected.includes(t.value)) : selected.includes(pt.value)
+                  const toggle   = (on) => updateProject('project_types',
+                    isAll ? (on ? PROJECT_TYPES.map(t => t.value) : [])
+                          : (on ? [...selected, pt.value] : selected.filter(v => v !== pt.value)))
                   return (
-                    <label key={pt.value} className="relative flex items-center gap-2 cursor-pointer select-none">
+                    <label key={pt.value} className={`relative flex items-center gap-2 cursor-pointer select-none ${isAll ? 'sm:col-span-2 pb-3 border-b border-gray-100' : ''}`}>
                       <span className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0 transition-all"
                         style={{ backgroundColor: checked ? T.accent : 'rgba(0,0,0,0.05)', border: checked ? `1px solid ${T.accent}` : '1px solid rgba(0,0,0,0.2)' }}>
                         {checked && <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3.5 6L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                       </span>
                       <input type="checkbox" className="sr-only" checked={checked}
-                        onChange={e => { const cur = project.project_types || []; updateProject('project_types', e.target.checked ? [...cur, pt.value] : cur.filter(v => v !== pt.value)) }} />
-                      <span className={`text-xs ${checked ? 'text-gray-900' : 'text-gray-500'}`}>{pt.label}</span>
+                        onChange={e => toggle(e.target.checked)} />
+                      <span className={`text-xs ${isAll ? 'font-semibold' : ''} ${checked ? 'text-gray-900' : 'text-gray-500'}`}>{pt.label}</span>
                     </label>
                   )
                 })}
@@ -501,9 +507,9 @@ function ProjectInfoStep({ project, updateProject, people, docFile, setDocFile }
               {PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
             </select>
           </Field>
-          <Field label="Assign To" required>
+          <Field label="Supervisor" required>
             <PeoplePicker multiple align="right" people={people} value={project.assignees}
-              onChange={ids => updateProject('assignees', ids)} placeholder="Managers or employees" />
+              onChange={ids => updateProject('assignees', ids)} placeholder="Select supervisor" />
           </Field>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -584,7 +590,7 @@ function SubTaskCard({ sub, subIdx, total, onRemove, onUpdate, employees = [] })
             {TASK_PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
           </select>
         </Field>
-        <Field label="Due Date"><input type="date" value={sub.due_date} onChange={e => onUpdate('due_date', e.target.value)} className={inputCls} style={inputStyle} /></Field>
+        <Field label="Tentative Date"><input type="date" value={sub.due_date} onChange={e => onUpdate('due_date', e.target.value)} className={inputCls} style={inputStyle} /></Field>
         <div className="sm:col-span-2">
           <Field label="Assign Employee">
             <select value={sub.assignee_id} onChange={e => onUpdate('assignee_id', e.target.value)} className={inputCls} style={inputStyle}>
@@ -632,7 +638,7 @@ function TaskCard({ task, tIdx, aIdx, total, onRemove, onUpdate, onAddSubTask, o
             {TASK_PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
           </select>
         </Field>
-        <Field label="Due Date" required><input type="date" value={task.due_date} onChange={e => onUpdate('due_date', e.target.value)} className={inputCls} style={inputStyle} /></Field>
+        <Field label="Tentative Date" required><input type="date" value={task.due_date} onChange={e => onUpdate('due_date', e.target.value)} className={inputCls} style={inputStyle} /></Field>
         <Field label="Estimated Hours"><input type="number" min="0" value={task.estimated_hours} onChange={e => onUpdate('estimated_hours', e.target.value)} placeholder="e.g. 8" className={inputCls} style={inputStyle} /></Field>
         <Field label="Admin Permission Required">
           <div className="flex items-center gap-3 h-[42px] px-3.5 rounded-lg cursor-pointer bg-white border border-gray-200">
@@ -1427,7 +1433,7 @@ function ReviewStep({ project, clientId, clients, assignments, assignMode, docFi
           <Row label="Title"       value={project.title} />
           <Row label="Types"       value={typesLabel} />
           <Row label="Priority"    value={project.priority?.charAt(0).toUpperCase() + project.priority?.slice(1)} />
-          <Row label="Assigned To" value={project.assignees.map(id => employees.find(e => e._id === id)?.name).filter(Boolean).join(', ')} />
+          <Row label="Supervisor" value={project.assignees.map(id => employees.find(e => e._id === id)?.name).filter(Boolean).join(', ')} />
           <Row label="Start Date"  value={project.start_date} />
           <Row label="End Date"    value={project.end_date} />
           <Row label="Assign Mode" value={assignMode === 'auto_template' ? '⚡ Auto-Generate from Template' : '✋ Manual Assignment'} />
@@ -1636,7 +1642,7 @@ export default function AdminProjects() {
       if (!project.title)                 return 'Project title is required.'
       if (!project.description)           return 'Project description is required.'
       if (!project.project_types?.length) return 'Select at least one project type.'
-      if (!project.assignees.length)      return 'Please assign the project to at least one person.'
+      if (!project.assignees.length)      return 'Please select a supervisor.'
       if (!project.start_date)            return 'Start date is required.'
       if (!project.end_date)              return 'End date is required.'
       if (new Date(project.end_date) <= new Date(project.start_date)) return 'End date must be after start date.'
@@ -1650,7 +1656,7 @@ export default function AdminProjects() {
         if (!a.end_date)   return `Assignment ${ai + 1}: end date is required.`
         for (const [ti, t] of a.tasks.entries()) {
           if (!t.title)    return `Assignment ${ai + 1}, Task ${ti + 1}: title is required.`
-          if (!t.due_date) return `Assignment ${ai + 1}, Task ${ti + 1}: due date is required.`
+          if (!t.due_date) return `Assignment ${ai + 1}, Task ${ti + 1}: tentative date is required.`
         }
       }
     }

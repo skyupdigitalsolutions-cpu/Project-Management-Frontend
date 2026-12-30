@@ -328,7 +328,7 @@ export default function AdminTasks() {
                         ['Assigned to', task.assigned_to?.name ?? 'Unassigned'],
                         ['Project',     [task.project_id?.title, task.phase_name].filter(Boolean).join(' · ') || '—'],
                         ['Priority',    <Priority value={task.priority} />],
-                        ['Due date',    task.due_date ? `${format(new Date(task.due_date), 'd MMM yyyy')}${isPastDue(task) ? ' (overdue)' : ''}` : '—', isPastDue(task) ? 'text-red-600' : undefined],
+                        ['Tentative date',    task.due_date ? `${format(new Date(task.due_date), 'd MMM yyyy')}${isPastDue(task) ? ' (overdue)' : ''}` : '—', isPastDue(task) ? 'text-red-600' : undefined],
                       ]}
                     />
                   </div>
@@ -407,7 +407,7 @@ export default function AdminTasks() {
                 {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
               </select>
             </FormField>
-            <FormField label="Due Date *">
+            <FormField label="Tentative Date *">
               <input className="input" type="date" value={form.due_date} onChange={e => f('due_date', e.target.value)} />
             </FormField>
           </div>
