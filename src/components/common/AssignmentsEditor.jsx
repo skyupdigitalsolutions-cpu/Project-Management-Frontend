@@ -7,7 +7,9 @@
 import { useState } from 'react'
 import { ChevronDown, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { emptyAssignment, emptyTask, assignmentDates, taskDate } from '../../utils/assignmentForm'
+import { departmentOptions } from '../../utils/departments'
 import { normDept } from '../../utils/projectTypeDepartments'
+import Select from './Select'
 
 const PRIORITIES = ['low', 'medium', 'high', 'critical']
 const ROW = 'grid grid-cols-2 md:grid-cols-[minmax(0,1fr)_165px_122px_140px_64px] gap-2 items-center'
@@ -28,12 +30,12 @@ function PersonSelect({ value, onChange, people, suggested, suggestedLabel, empt
     <option key={p._id} value={p._id}>{p.name}{p.designation ? ` · ${p.designation}` : ''}</option>
   ))
   return (
-    <select className="input" aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
+    <Select className="input" aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
       <option value="">{empty}</option>
       {first.size > 0
         ? <><optgroup label={suggestedLabel}>{options(suggested)}</optgroup><optgroup label="Everyone else">{options(rest)}</optgroup></>
         : options(rest)}
-    </select>
+    </Select>
   )
 }
 
@@ -53,9 +55,9 @@ function TaskRow({ task, date, lead, people, deptPeople, matchesRole, noLead, on
           suggestedLabel={rolePeople.length ? 'Matching role' : 'This department'}
           empty={lead ? `${lead.name} (lead)` : noLead}
         />
-        <select className="input" aria-label="Priority" value={task.priority} onChange={e => onChange({ priority: e.target.value })}>
+        <Select className="input" aria-label="Priority" value={task.priority} onChange={e => onChange({ priority: e.target.value })}>
           {PRIORITIES.map(p => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}
-        </select>
+        </Select>
         <input className="input" type="date" aria-label="Tentative date" title="Tentative date"
           value={date} onChange={e => onChange({ due_date: e.target.value })} />
         <div className="flex justify-end">
@@ -130,11 +132,15 @@ function AssignmentCard({ item, index, project, people, matchesRole, noLead, onC
               <input className="input" placeholder="e.g. Website design" value={item.title} onChange={e => onChange({ title: e.target.value })} />
             </Field>
             <Field label="Department *">
-              <input className="input" list="assignment-departments" placeholder="Select or type" value={item.department} onChange={e => onChange({ department: e.target.value })} />
+              <Select aria-label="Department" value={item.department} onChange={e => onChange({ department: e.target.value })}>
+                <option value="">Select department</option>
+                {departmentOptions(item.department).map(d => <option key={d} value={d}>{d}</option>)}
+              </Select>
             </Field>
             <Field label="Lead">
               <PersonSelect label="Lead" value={item.assignee_id} onChange={v => onChange({ assignee_id: v })}
                 people={people} suggested={deptPeople} suggestedLabel="This department" empty="No lead" />
+              <span className="block mt-1 text-xs text-gray-500">Gets every task below that has no person selected</span>
             </Field>
             {more && (
               <>
@@ -182,12 +188,10 @@ function AssignmentCard({ item, index, project, people, matchesRole, noLead, onC
 /** project needs start_date and end_date; matchesRole(designation, role) is optional.
  *  noLead = what an empty "Assign to" means when the assignment has no lead. */
 export default function AssignmentsEditor({ title = 'Assignments & Tasks', assignments, onChange, project, people = [], matchesRole, noLead = 'Unassigned' }) {
-  const departments = [...new Set(people.map(p => p.department?.trim()).filter(Boolean))].sort()
   const taskCount   = assignments.reduce((n, a) => n + a.tasks.length, 0)
 
   return (
     <div className="space-y-3">
-      <datalist id="assignment-departments">{departments.map(d => <option key={d} value={d} />)}</datalist>
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-gray-900">{title}</h2>

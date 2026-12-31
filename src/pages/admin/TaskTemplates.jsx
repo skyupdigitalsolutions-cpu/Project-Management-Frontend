@@ -39,6 +39,8 @@ import {
   PageHeader, Modal, ConfirmModal, FormField,
   Spinner, EmptyState, Button, PriorityBadge,
 } from '../../components/common/UI'
+import Select from '../../components/common/Select'
+import { departmentOptions } from '../../utils/departments'
 
 // Must stay in sync with PROJECT_TYPES in Projects.jsx / CreateProject.jsx.
 // `value` is the slug stored on the project's project_type and on the template.
@@ -541,7 +543,7 @@ export default function TaskTemplates() {
             </FormField>
 
             <FormField label="Project Type *">
-              <select
+              <Select
                 className="input"
                 value={form.projectType}
                 onChange={(e) => setField('projectType', e.target.value)}
@@ -555,7 +557,7 @@ export default function TaskTemplates() {
                     </option>
                   )
                 })}
-              </select>
+              </Select>
             </FormField>
           </div>
 
@@ -771,17 +773,15 @@ function TaskEditor({
             />
           </FormField>
           <FormField label="Department">
-            <input
-              className="input"
-              value={task.department}
-              onChange={(e) => onChange('department', e.target.value)}
-              placeholder="e.g. Engineering"
-            />
+            <Select value={task.department} onChange={(e) => onChange('department', e.target.value)}>
+              <option value="">Select department</option>
+              {departmentOptions(task.department).map(d => <option key={d} value={d}>{d}</option>)}
+            </Select>
           </FormField>
         </div>
 
         <FormField label="Assign to (specific employee)">
-          <select
+          <Select
             className="input"
             value={task.assignedTo}
             onChange={(e) => onChange('assignedTo', e.target.value)}
@@ -792,7 +792,7 @@ function TaskEditor({
                 {emp.name}{emp.designation ? ` · ${emp.designation}` : ''}
               </option>
             ))}
-          </select>
+          </Select>
         </FormField>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -806,7 +806,7 @@ function TaskEditor({
             />
           </FormField>
           <FormField label="Priority">
-            <select
+            <Select
               className="input"
               value={task.priority}
               onChange={(e) => onChange('priority', e.target.value)}
@@ -814,7 +814,7 @@ function TaskEditor({
               {PRIORITIES.map((p) => (
                 <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>
               ))}
-            </select>
+            </Select>
           </FormField>
         </div>
 

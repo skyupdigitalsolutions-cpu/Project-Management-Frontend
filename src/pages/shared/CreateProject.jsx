@@ -20,6 +20,7 @@ import PeoplePicker from '../../components/common/PeoplePicker'
 import AssignmentsEditor from '../../components/common/AssignmentsEditor'
 import { emptyAssignment, isBlankAssignment, checkAssignments, toAssignmentPayload } from '../../utils/assignmentForm'
 import { projectPeople } from '../../utils/projectPeople'
+import Select from '../../components/common/Select'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const PRIORITIES = ['low', 'medium', 'high', 'critical']
@@ -346,18 +347,18 @@ export default function CreateProject({ editMode = false }) {
               </FormField>
 
               <FormField label="Priority">
-                <select className="input" value={projectData.priority}
+                <Select className="input" value={projectData.priority}
                   onChange={e => pd('priority', e.target.value)}>
                   {PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
-                </select>
+                </Select>
               </FormField>
 
               {editMode && (
                 <FormField label="Status">
-                  <select className="input" value={projectData.status}
+                  <Select className="input" value={projectData.status}
                     onChange={e => pd('status', e.target.value)}>
                     {STATUSES.map(s => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
               )}
 
@@ -440,14 +441,14 @@ export default function CreateProject({ editMode = false }) {
                   </p>
                 </div>
               ) : (
-                <select className="input" value={clientId} onChange={e => setClientId(e.target.value)}>
+                <Select className="input" value={clientId} onChange={e => setClientId(e.target.value)}>
                   <option value="">— Select a client —</option>
                   {clientList.map(c => (
                     <option key={c._id} value={c._id}>
                       {c.companyName}{c.industry ? ` (${c.industry})` : ''}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
             </FormField>
 

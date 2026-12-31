@@ -19,6 +19,7 @@ import {
   BarChart2, TrendingUp, Loader2, ChevronDown, ChevronUp,
   User, Calendar, ArrowRight, Zap,
 } from 'lucide-react'
+import Select from '../../components/common/Select'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -160,7 +161,7 @@ export default function WorkloadDashboard() {
                   </p>
                 </div>
                 <div className="ml-3 flex items-center gap-2">
-                  <select
+                  <Select
                     className="text-[16px] border border-gray-200 rounded-md px-2 py-1 bg-white"
                     value={reassignTo[task._id] || ''}
                     onChange={e => setReassignTo(p => ({ ...p, [task._id]: e.target.value }))}
@@ -169,7 +170,7 @@ export default function WorkloadDashboard() {
                     {users.filter(u => u._id !== task.assigned_to?._id).map(u => (
                       <option key={u._id} value={u._id}>{u.name}</option>
                     ))}
-                  </select>
+                  </Select>
                   <button
                     onClick={() => handleReassign(task._id)}
                     disabled={reassigning === task._id || !reassignTo[task._id]}
@@ -326,7 +327,7 @@ function EmployeeWorkloadCard({ entry, tasks, expanded, onToggle, users, reassig
                 </div>
                 {/* Quick reassign */}
                 <div className="ml-2 flex items-center gap-1 flex-shrink-0">
-                  <select
+                  <Select
                     className="text-[16px] border border-gray-200 rounded-md px-1.5 py-1 bg-white max-w-[120px]"
                     value={reassignTo[task._id] || ''}
                     onChange={e => onReassignToChange(task._id, e.target.value)}
@@ -336,7 +337,7 @@ function EmployeeWorkloadCard({ entry, tasks, expanded, onToggle, users, reassig
                     {users.filter(u => u._id !== user?._id).map(u => (
                       <option key={u._id} value={u._id}>{u.name}</option>
                     ))}
-                  </select>
+                  </Select>
                   {reassignTo[task._id] && (
                     <button
                       onClick={e => { e.stopPropagation(); onReassign(task._id) }}

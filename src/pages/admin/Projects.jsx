@@ -26,6 +26,7 @@ import {
   PageHeader, StatCard, SearchInput, SelectInput, ConfirmModal,
   StatusBadge, PriorityBadge, Spinner, EmptyState,
 } from '../../components/common/UI'
+import Select from '../../components/common/Select'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const STATUSES   = ['planning', 'active', 'on-hold', 'completed', 'cancelled']
@@ -486,9 +487,9 @@ function ProjectInfoStep({ project, updateProject, people, docFile, setDocFile }
             </Field>
           </div>
           <Field label="Priority" required>
-            <select value={project.priority} onChange={e => updateProject('priority', e.target.value)} className={inputCls} style={inputStyle}>
+            <Select value={project.priority} onChange={e => updateProject('priority', e.target.value)} className={inputCls} style={inputStyle}>
               {PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
-            </select>
+            </Select>
           </Field>
           <Field label="Supervisor" required>
             <PeoplePicker multiple align="right" people={people} value={project.assignees}
@@ -527,10 +528,10 @@ function ClientStep({ clientId, setClientId, clients, clientsLoading }) {
               <p className="text-xs text-gray-500">No clients found. <a href="/admin/clients/create" className="text-blue-500 underline">Create a client</a> first.</p>
             </div>
           ) : (
-            <select value={clientId} onChange={e => setClientId(e.target.value)} className={inputCls} style={inputStyle}>
+            <Select value={clientId} onChange={e => setClientId(e.target.value)} className={inputCls} style={inputStyle}>
               <option value="">— Select a client —</option>
               {clients.map(c => <option key={c._id} value={c._id}>{c.companyName}{c.industry ? ` (${c.industry})` : ''}</option>)}
-            </select>
+            </Select>
           )}
         </Field>
         {selected && (
@@ -1018,11 +1019,11 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
                       ? <span className="flex items-center gap-1 text-[10px] text-gray-700"><EmpAvatar emp={emp} /> {emp.name}</span>
                       : <span className="text-[10px] text-red-400 flex items-center gap-1"><UserX size={10} /> Unassigned</span>
                     })()}
-                    <select value={overrides[`${ai}`] ?? (r.asgnResult?.emp?._id || '')} onChange={e => setOv(`${ai}`, e.target.value)}
+                    <Select value={overrides[`${ai}`] ?? (r.asgnResult?.emp?._id || '')} onChange={e => setOv(`${ai}`, e.target.value)}
                       className="text-[10px] border border-gray-200 rounded px-1.5 py-1 bg-white outline-none focus:ring-1 focus:ring-blue-400 max-w-[120px]">
                       <option value="">— Lead —</option>
                       {employees.map(e => <option key={e._id} value={e._id}>{e.name}</option>)}
-                    </select>
+                    </Select>
                   </div>
                 </div>
 
@@ -1055,7 +1056,7 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
                             ) : (
                               <span className="text-[10px] text-red-400 flex items-center gap-1"><UserX size={10} /> Unassigned</span>
                             )}
-                            <select value={overrides[ovKey] ?? (tr.result?.emp?._id || '')} onChange={e => setOv(ovKey, e.target.value)}
+                            <Select value={overrides[ovKey] ?? (tr.result?.emp?._id || '')} onChange={e => setOv(ovKey, e.target.value)}
                               className="text-[10px] border border-gray-200 rounded px-1.5 py-1 bg-white outline-none focus:ring-1 focus:ring-blue-400 max-w-[120px]">
                               <option value="">— Override —</option>
                               {tr.task.required_role && employees.filter(e => roleFamilyMatch(e.designation, tr.task.required_role)).length > 0 && (
@@ -1066,7 +1067,7 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
                               <optgroup label="All Employees">
                                 {employees.map(e => <option key={e._id} value={e._id}>{e.name} · {e.designation}</option>)}
                               </optgroup>
-                            </select>
+                            </Select>
                           </div>
                         </div>
 
@@ -1080,11 +1081,11 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
                               <div className="flex-1 min-w-0"><p className="text-[10px] text-gray-500 truncate">{sr.sub.title || 'Untitled sub-task'}</p></div>
                               <div className="flex items-center gap-2 flex-shrink-0">
                                 {subEmp ? <span className="text-[10px] text-indigo-600 flex items-center gap-1"><EmpAvatar emp={subEmp} /> {subEmp.name}</span> : <span className="text-[9px] text-red-300">Unassigned</span>}
-                                <select value={overrides[subKey] ?? (sr.result?.emp?._id || '')} onChange={e => setOv(subKey, e.target.value)}
+                                <Select value={overrides[subKey] ?? (sr.result?.emp?._id || '')} onChange={e => setOv(subKey, e.target.value)}
                                   className="text-[10px] border border-gray-200 rounded px-1.5 py-1 bg-white outline-none max-w-[110px]">
                                   <option value="">— Override —</option>
                                   {employees.map(e => <option key={e._id} value={e._id}>{e.name}</option>)}
-                                </select>
+                                </Select>
                               </div>
                             </div>
                           )
@@ -1541,14 +1542,14 @@ export default function AdminProjects() {
         <div className="space-y-5">
           <WizardTabs steps={CREATE_STEPS} currentStep={currentStep} onStepClick={goToStep} completedSteps={completedSteps} />
           {renderStepContent()}
-          <div className="flex gap-3 pt-1">
+          <div className="flex justify-between gap-3 pt-1">
             {currentStep === 1
               ? <GhostBtn onClick={() => setView('list')}>Cancel</GhostBtn>
               : <GhostBtn onClick={handleBack}><ChevronLeft size={14} /> Back</GhostBtn>
             }
             {currentStep < CREATE_STEPS.length
-              ? <PrimaryBtn onClick={handleNext} className="flex-1">Continue <span className="opacity-60 text-xs ml-1">→</span></PrimaryBtn>
-              : <PrimaryBtn onClick={handleCreate} disabled={creating} className="flex-1">{creating ? 'Creating…' : <><Plus size={14} /> Create Project</>}</PrimaryBtn>
+              ? <PrimaryBtn onClick={handleNext} className="min-w-[160px]">Continue <span className="opacity-60 text-xs ml-1">→</span></PrimaryBtn>
+              : <PrimaryBtn onClick={handleCreate} disabled={creating} className="min-w-[160px]">{creating ? 'Creating…' : <><Plus size={14} /> Create Project</>}</PrimaryBtn>
             }
           </div>
         </div>

@@ -32,6 +32,7 @@ import {
   PageHeader, StatCard, SearchInput, Modal, ConfirmModal,
   FormField, StatusBadge, Spinner, EmptyState
 } from '../../components/common/UI'
+import Select from '../../components/common/Select'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -728,16 +729,16 @@ export default function Clients() {
                   <input className="input" value={form.companyName} onChange={e => f('companyName', e.target.value)} placeholder="Acme Corp" />
                 </FormField>
                 <FormField label="Business Type *">
-                  <select className="input" value={form.businessType} onChange={e => f('businessType', e.target.value)}>
+                  <Select className="input" value={form.businessType} onChange={e => f('businessType', e.target.value)}>
                     <option value="">Select type</option>
                     {BUSINESS_TYPES.map(b => <option key={b} value={b}>{b}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="Industry">
-                  <select className="input" value={form.industry} onChange={e => f('industry', e.target.value)}>
+                  <Select className="input" value={form.industry} onChange={e => f('industry', e.target.value)}>
                     <option value="">Select industry</option>
                     {INDUSTRIES.map(i => <option key={i} value={i}>{i}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="Website">
                   <input className="input" value={form.website} onChange={e => f('website', e.target.value)} placeholder="https://acmecorp.com" />
@@ -805,22 +806,22 @@ export default function Clients() {
               <SectionHeader icon={CheckSquare} title="Legal Agreements" color="purple" />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <FormField label="NDA Required?">
-                  <select className="input" value={form.ndaRequired} onChange={e => f('ndaRequired', e.target.value)}>
+                  <Select className="input" value={form.ndaRequired} onChange={e => f('ndaRequired', e.target.value)}>
                     <option value="No">No</option>
                     <option value="Yes">Yes</option>
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="Contract Signed?">
-                  <select className="input" value={form.contractSigned} onChange={e => f('contractSigned', e.target.value)}>
+                  <Select className="input" value={form.contractSigned} onChange={e => f('contractSigned', e.target.value)}>
                     <option value="No">No</option>
                     <option value="Yes">Yes</option>
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="SLA Required?">
-                  <select className="input" value={form.slaRequired} onChange={e => f('slaRequired', e.target.value)}>
+                  <Select className="input" value={form.slaRequired} onChange={e => f('slaRequired', e.target.value)}>
                     <option value="No">No</option>
                     <option value="Yes">Yes</option>
-                  </select>
+                  </Select>
                 </FormField>
               </div>
               <p className="text-xs text-amber-600 bg-amber-50 px-3 py-2 rounded-lg">
@@ -838,22 +839,22 @@ export default function Clients() {
               </FormField>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField label="Payment Terms">
-                  <select className="input" value={form.paymentTerms} onChange={e => f('paymentTerms', e.target.value)}>
+                  <Select className="input" value={form.paymentTerms} onChange={e => f('paymentTerms', e.target.value)}>
                     <option value="">Select terms</option>
                     {PAYMENT_TERMS.map(p => <option key={p} value={p}>{p}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="Preferred Payment Method">
-                  <select className="input" value={form.preferredPaymentMethod} onChange={e => f('preferredPaymentMethod', e.target.value)}>
+                  <Select className="input" value={form.preferredPaymentMethod} onChange={e => f('preferredPaymentMethod', e.target.value)}>
                     <option value="">Select method</option>
                     {PAYMENT_METHODS.map(p => <option key={p} value={p}>{p}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="Purchase Order Required?">
-                  <select className="input" value={form.purchaseOrderRequired} onChange={e => f('purchaseOrderRequired', e.target.value)}>
+                  <Select className="input" value={form.purchaseOrderRequired} onChange={e => f('purchaseOrderRequired', e.target.value)}>
                     <option value="No">No</option>
                     <option value="Yes">Yes</option>
-                  </select>
+                  </Select>
                 </FormField>
               </div>
 
@@ -931,22 +932,22 @@ export default function Clients() {
               <SectionHeader icon={MessageSquare} title="Communication & Reporting" color="rose" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField label="Preferred Communication Mode">
-                  <select className="input" value={form.preferredCommMode} onChange={e => f('preferredCommMode', e.target.value)}>
+                  <Select className="input" value={form.preferredCommMode} onChange={e => f('preferredCommMode', e.target.value)}>
                     <option value="">Select mode</option>
                     {COMM_MODES.map(m => <option key={m} value={m}>{m}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="Meeting Frequency">
-                  <select className="input" value={form.meetingFrequency} onChange={e => f('meetingFrequency', e.target.value)}>
+                  <Select className="input" value={form.meetingFrequency} onChange={e => f('meetingFrequency', e.target.value)}>
                     <option value="">Select frequency</option>
                     {MEETING_FREQ.map(m => <option key={m} value={m}>{m}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="Reporting Format">
-                  <select className="input" value={form.reportingFormat} onChange={e => f('reportingFormat', e.target.value)}>
+                  <Select className="input" value={form.reportingFormat} onChange={e => f('reportingFormat', e.target.value)}>
                     <option value="">Select format</option>
                     {REPORT_FORMATS.map(r => <option key={r} value={r}>{r}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
               </div>
 

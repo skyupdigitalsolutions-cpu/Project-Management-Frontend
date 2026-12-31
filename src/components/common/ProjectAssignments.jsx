@@ -12,9 +12,10 @@ import toast from 'react-hot-toast'
 import api from '../../api/axios'
 import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import { isPastDue } from '../../utils/taskTime'
-import { ConfirmModal, EmptyState, FormField, Modal, SearchInput, Spinner } from './UI'
+import { ConfirmModal, EmptyState, SearchInput, Spinner } from './UI'
 import { TaskTime } from './TaskTime'
 import { Priority, StatusPill } from './TaskCardParts'
+import AssignmentFormModal from './AssignmentFormModal'
 import TaskFormModal from './TaskFormModal'
 
 const OTHER = 'other'   // tasks that are not in any assignment
@@ -24,64 +25,6 @@ const peopleOf = (a) => {
   const names = new Map()
   ;[...(a.members ?? []).map(m => m.user_id), ...a.tasks.map(t => t.assigned_to)].forEach(u => u?._id && names.set(u._id, u.name))
   return [...names.values()]
-}
-
-function AssignmentFormModal({ assignment, project, departments, onClose, onSaved }) {
-  const [form, setForm] = useState({
-    title:       assignment?.title ?? '',
-    department:  assignment?.department ?? '',
-    description: assignment?.description ?? '',
-    start_date:  (assignment ? assignment.start_date : project.start_date)?.slice(0, 10) ?? '',
-    end_date:    (assignment ? assignment.end_date : project.end_date)?.slice(0, 10) ?? '',
-  })
-  const [saving, setSaving] = useState(false)
-  const field = (k) => ({ className: 'input', value: form[k], onChange: e => setForm(f => ({ ...f, [k]: e.target.value })) })
-
-  const save = async () => {
-    const problem =
-      !form.title.trim()      ? 'Please enter an assignment title' :
-      !form.department.trim() ? 'Please select a department' :
-      form.start_date && form.end_date && form.end_date < form.start_date ? 'The end date is before the start date' : null
-    if (problem) { toast.error(problem); return }
-    setSaving(true)
-    const body = { ...form, start_date: form.start_date || null, end_date: form.end_date || null }
-    try {
-      if (assignment) await api.patch(`/assignments/${assignment._id}`, body)
-      else            await api.post('/assignments', { ...body, project_id: project._id })
-      toast.success(assignment ? 'Assignment updated' : 'Assignment added')
-      onSaved()
-    } catch (e) {
-      toast.error(e.response?.data?.message || 'Failed to save the assignment')
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Modal
-      open onClose={onClose} title={assignment ? 'Edit Assignment' : 'New Assignment'}
-      footer={
-        <>
-          <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
-          <button className="btn-primary" onClick={save} disabled={saving}>
-            {saving ? <Spinner size="sm" /> : assignment ? 'Save Changes' : 'Add Assignment'}
-          </button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <FormField label="Assignment title *"><input {...field('title')} placeholder="e.g. Website design" /></FormField>
-        <FormField label="Department *">
-          <input {...field('department')} list="project-departments" placeholder="Select or type" />
-          <datalist id="project-departments">{departments.map(d => <option key={d} value={d} />)}</datalist>
-        </FormField>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField label="Start date"><input {...field('start_date')} type="date" /></FormField>
-          <FormField label="End date"><input {...field('end_date')} type="date" /></FormField>
-        </div>
-        <FormField label="Description"><textarea {...field('description')} className="input resize-none" rows={2} /></FormField>
-      </div>
-    </Modal>
-  )
 }
 
 function TaskTable({ tasks, canEdit, onEdit, onDelete }) {
@@ -256,8 +199,7 @@ export default function ProjectAssignments({ project, canEdit = false, reloadKey
 
       {form?.kind === 'assignment' && (
         <AssignmentFormModal
-          assignment={form.item} project={project} onClose={() => setForm(null)} onSaved={saved}
-          departments={[...new Set(users.map(u => u.department?.trim()).filter(Boolean))].sort()}
+          assignment={form.item} projectId={projectId} projects={[project]} lockProject onClose={() => setForm(null)} onSaved={saved}
         />
       )}
       {form?.kind === 'task' && (

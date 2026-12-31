@@ -6,6 +6,7 @@ import {
 import api from '../../api/axios'
 import toast from 'react-hot-toast'
 import { format, formatDistanceToNow, isPast } from 'date-fns'
+import Select from '../../components/common/Select'
 
 // ─── tiny shared UI helpers ───────────────────────────────────────────────────
 
@@ -192,12 +193,12 @@ function MeetingForm({ users, initial, onSave, onClose, saving }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-[16px] text-neutral mb-1.5 font-medium">Platform *</label>
-          <select
+          <Select
             required value={form.platform} onChange={e => set('platform', e.target.value)}
             className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:border-primary/30 transition-colors"
           >
             {PLATFORMS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
-          </select>
+          </Select>
         </div>
         <div>
           <label className="block text-[16px] text-neutral mb-1.5 font-medium">Duration (minutes)</label>

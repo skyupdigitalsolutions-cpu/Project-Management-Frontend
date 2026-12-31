@@ -3,6 +3,7 @@ import { Plus, Pencil, Trash2, RefreshCw, CheckSquare } from 'lucide-react'
 import api from '../../api/axios'
 import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
+import AssignmentFormModal from '../../components/common/AssignmentFormModal'
 import TaskFormModal from '../../components/common/TaskFormModal'
 import { format } from 'date-fns'
 import {
@@ -27,6 +28,7 @@ export default function ManagerTasks() {
   const [priF,     setPriF]     = useState('')
   const [projF,    setProjF]    = useState('')
   const [taskForm, setTaskForm] = useState(null)   // {} = new task, { task } = edit
+  const [newAssignment, setNewAssignment] = useState(false)
   const [delModal, setDelModal] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -76,7 +78,12 @@ export default function ManagerTasks() {
       <PageHeader
         title="Tasks"
         subtitle="Assign and track tasks across your projects"
-        action={<button className="btn-primary" onClick={() => setTaskForm({})}><Plus size={16}/> New Task</button>}
+        action={
+          <>
+            <button className="btn-secondary" onClick={() => setNewAssignment(true)}><Plus size={16}/> New Assignment</button>
+            <button className="btn-primary" onClick={() => setTaskForm({})}><Plus size={16}/> New Task</button>
+          </>
+        }
       />
 
       {stats && (
@@ -178,6 +185,9 @@ export default function ManagerTasks() {
         </div>
       </div>
 
+      {newAssignment && (
+        <AssignmentFormModal projectId={projF} projects={projects} onClose={() => setNewAssignment(false)} onSaved={() => setNewAssignment(false)} />
+      )}
       {taskForm && (
         <TaskFormModal
           task={taskForm.task} defaults={{ project_id: projF }} projects={projects} users={users}

@@ -1,4 +1,5 @@
 import { X, AlertTriangle } from 'lucide-react'
+import Select from './Select'
 
 // ─── Status & Priority badges ─────────────────────────────────────────────────
 export const StatusBadge = ({ status }) => {
@@ -170,14 +171,14 @@ export const SearchInput = ({ value, onChange, placeholder = 'Search…' }) => (
 
 // ─── Select ───────────────────────────────────────────────────────────────────
 export const SelectInput = ({ value, onChange, options, placeholder, className = '' }) => (
-  <select
+  <Select
     value={value}
     onChange={e => onChange(e.target.value)}
-    className={`input ${className} appearance-none cursor-pointer`}
+    className={`input ${className}`}
   >
     {placeholder && <option value="">{placeholder}</option>}
     {options.map(o => (
       <option key={o.value} value={o.value}>{o.label}</option>
     ))}
-  </select>
+  </Select>
 )

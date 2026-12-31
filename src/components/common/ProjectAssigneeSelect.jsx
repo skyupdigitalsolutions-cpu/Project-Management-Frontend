@@ -23,6 +23,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import api from '../../api/axios'
 import { departmentsForTypes, normDept, projectTypesOf } from '../../utils/projectTypeDepartments'
+import Select from './Select'
 
 // ── Project members cache (shared by every dropdown on the page) ─────────────
 const MEMBERS_TTL_MS = 60 * 1000
@@ -99,9 +100,9 @@ export default function ProjectAssigneeSelect({
   if (!pid) {
     return (
       <div>
-        <select className={className} disabled value="">
+        <Select className={className} disabled value="">
           <option value="">Select a project first</option>
-        </select>
+        </Select>
         {!compact && <p className={`${textSize} text-gray-400 mt-1`}>Employees are listed based on the selected project.</p>}
       </div>
     )
@@ -109,7 +110,7 @@ export default function ProjectAssigneeSelect({
 
   return (
     <div>
-      <select className={className} value={val} onChange={e => onChange(e.target.value)}>
+      <Select className={className} value={val} onChange={e => onChange(e.target.value)}>
         <option value="">{loading ? 'Loading…' : 'Unassigned'}</option>
         {selectedUser && (
           <option value={val} disabled={selectedIsInactive}>
@@ -131,7 +132,7 @@ export default function ProjectAssigneeSelect({
             {others.map(u => <option key={u._id} value={u._id}>{`${label(u)}${u.department ? ` (${u.department})` : ''}`}</option>)}
           </optgroup>
         )}
-      </select>
+      </Select>
       <div className={`flex items-center justify-between gap-2 mt-1 ${textSize}`}>
         <span className="text-gray-400 truncate">
           {nothingMatches

@@ -7,6 +7,7 @@ import { Plus, Pencil, Trash2, RefreshCw, CheckSquare } from 'lucide-react'
 import api from '../../api/axios'
 import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
+import AssignmentFormModal from '../../components/common/AssignmentFormModal'
 import TaskFormModal from '../../components/common/TaskFormModal'
 import { format } from 'date-fns'
 import {
@@ -17,6 +18,7 @@ import { TaskTimeDetails, HoldReasonModal, hasTimeHistory } from '../../componen
 import { isPastDue } from '../../utils/taskTime'
 import { TaskFacts, Priority, CardLink, statusLabel, statusTone } from '../../components/common/TaskCardParts'
 import PeoplePicker from '../../components/common/PeoplePicker'
+import Select from '../../components/common/Select'
 
 const STATUSES   = ['todo','in-progress','completed','on-hold','cancelled','blocked','unassigned']
 const PRIORITIES = ['low','medium','high','critical']
@@ -145,6 +147,7 @@ export default function AdminTasks() {
   const [projF,    setProjF]    = useState('')
   const [personF,  setPersonF]  = useState('')     // show one person's tasks
   const [taskForm, setTaskForm] = useState(null)   // {} = new task, { task } = edit
+  const [newAssignment, setNewAssignment] = useState(false)
   const [delModal, setDelModal] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [openPanel, setOpenPanel] = useState('')   // `${taskId}:history`
@@ -218,7 +221,12 @@ export default function AdminTasks() {
       <PageHeader
         title="Tasks"
         subtitle="Create and manage tasks across all projects"
-        action={<button className="btn-primary" onClick={() => setTaskForm({})}><Plus size={16}/> New Task</button>}
+        action={
+          <>
+            <button className="btn-secondary" onClick={() => setNewAssignment(true)}><Plus size={16}/> New Assignment</button>
+            <button className="btn-primary" onClick={() => setTaskForm({})}><Plus size={16}/> New Task</button>
+          </>
+        }
       />
 
       {stats && (
@@ -265,13 +273,13 @@ export default function AdminTasks() {
                       {task.description && <p className="mt-1 text-sm text-gray-500 line-clamp-2">{task.description}</p>}
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <select
+                      <Select
                         aria-label="Task status" value={task.status}
                         onChange={e => handleQuickStatus(task, e.target.value)}
                         className={`mr-1 rounded-md px-2.5 py-1.5 text-xs font-semibold cursor-pointer border-0 focus:outline-none focus:ring-2 focus:ring-primary ${statusTone(task.status)}`}
                       >
                         {STATUSES.map(s => <option key={s} value={s} className="bg-white text-gray-700">{statusLabel(s)}</option>)}
-                      </select>
+                      </Select>
                       <button onClick={() => setTaskForm({ task })} className="p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors" title="Edit">
                         <Pencil size={15} />
                       </button>
@@ -327,6 +335,9 @@ export default function AdminTasks() {
         </div>
       )}
 
+      {newAssignment && (
+        <AssignmentFormModal projectId={projF} projects={projects} onClose={() => setNewAssignment(false)} onSaved={() => setNewAssignment(false)} />
+      )}
       {taskForm && (
         <TaskFormModal
           task={taskForm.task} defaults={{ project_id: projF }} projects={projects} users={users}

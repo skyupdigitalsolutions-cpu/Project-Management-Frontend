@@ -14,8 +14,10 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../../api/axios'
 import { FormField, Modal, Spinner } from './UI'
+import AssignmentFormModal from './AssignmentFormModal'
 import ProjectAssigneeSelect from './ProjectAssigneeSelect'
 import { statusLabel } from './TaskCardParts'
+import Select from './Select'
 
 const STATUSES   = ['todo', 'in-progress', 'completed', 'on-hold', 'cancelled', 'blocked', 'unassigned']
 const PRIORITIES = ['low', 'medium', 'high', 'critical']
@@ -34,6 +36,7 @@ export default function TaskFormModal({ task, defaults = {}, lockProject = false
     hold_reason:   '',
   }))
   const [assignments, setAssignments] = useState(null)   // null = loading
+  const [addingAssignment, setAddingAssignment] = useState(false)
   const [saving, setSaving] = useState(false)
   const set = (patch) => setForm(f => ({ ...f, ...patch }))
 
@@ -78,6 +81,7 @@ export default function TaskFormModal({ task, defaults = {}, lockProject = false
   }
 
   return (
+    <>
     <Modal
       open onClose={onClose} title={task ? 'Edit Task' : 'New Task'}
       footer={
@@ -93,20 +97,23 @@ export default function TaskFormModal({ task, defaults = {}, lockProject = false
         <div className={`grid grid-cols-1 gap-4 ${lockProject ? '' : 'sm:grid-cols-2'}`}>
           {!lockProject && (
             <FormField label="Project *">
-              <select className="input" value={form.project_id} onChange={e => set({ project_id: e.target.value, assignment_id: '', assigned_to: '' })}>
+              <Select className="input" value={form.project_id} onChange={e => set({ project_id: e.target.value, assignment_id: '', assigned_to: '' })}>
                 <option value="">Select project</option>
                 {projects.map(p => <option key={p._id} value={p._id}>{p.title}</option>)}
-              </select>
+              </Select>
             </FormField>
           )}
           <FormField label={!task && assignments?.length > 0 ? 'Assignment *' : 'Assignment'}>
-            <select className="input" value={assignments ? form.assignment_id : ''} disabled={!assignments?.length} onChange={e => set({ assignment_id: e.target.value })}>
+            <Select className="input" value={assignments ? form.assignment_id : ''} disabled={!assignments?.length} onChange={e => set({ assignment_id: e.target.value })}>
               <option value="">
                 {!form.project_id ? 'Select a project first' : !assignments ? 'Loading…'
                   : !assignments.length ? 'No assignments in this project' : task ? 'No assignment' : 'Select assignment'}
               </option>
               {(assignments ?? []).map(a => <option key={a._id} value={a._id}>{a.title}</option>)}
-            </select>
+            </Select>
+            {form.project_id && (
+              <button type="button" onClick={() => setAddingAssignment(true)} className="mt-1.5 text-xs font-medium text-primary hover:underline">+ New assignment</button>
+            )}
           </FormField>
         </div>
         <FormField label="Task title *">
@@ -126,14 +133,14 @@ export default function TaskFormModal({ task, defaults = {}, lockProject = false
             <input className="input" type="date" value={form.due_date} onChange={e => set({ due_date: e.target.value })} />
           </FormField>
           <FormField label="Priority">
-            <select className="input" value={form.priority} onChange={e => set({ priority: e.target.value })}>
+            <Select className="input" value={form.priority} onChange={e => set({ priority: e.target.value })}>
               {PRIORITIES.map(p => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}
-            </select>
+            </Select>
           </FormField>
           <FormField label="Status">
-            <select className="input" value={form.status} onChange={e => set({ status: e.target.value })}>
+            <Select className="input" value={form.status} onChange={e => set({ status: e.target.value })}>
               {STATUSES.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
-            </select>
+            </Select>
           </FormField>
         </div>
         {askReason && (
@@ -143,5 +150,17 @@ export default function TaskFormModal({ task, defaults = {}, lockProject = false
         )}
       </div>
     </Modal>
+    {addingAssignment && (
+      <AssignmentFormModal
+        projectId={form.project_id} projects={projects} lockProject
+        onClose={() => setAddingAssignment(false)}
+        onSaved={created => {
+          setAssignments(list => [...(list ?? []), created])
+          set({ assignment_id: created._id })
+          setAddingAssignment(false)
+        }}
+      />
+    )}
+    </>
   )
 }

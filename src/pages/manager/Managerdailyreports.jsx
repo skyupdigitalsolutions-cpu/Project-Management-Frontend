@@ -9,6 +9,7 @@ import { format, parseISO } from 'date-fns'
 import { PageHeader, Spinner, EmptyState } from '../../components/common/UI'
 import DailyReportModal from '../../components/common/DailyReportModal'
 import { useAuth } from '../../context/AuthContext'
+import Select from '../../components/common/Select'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Root — two tabs: My Report | Team Reports
@@ -217,17 +218,16 @@ function TeamReportsTab() {
             <label className="block text-[16px] font-semibold text-neutral uppercase tracking-wider mb-1.5">Employee</label>
             <div className="relative">
               <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral" />
-             <select
+             <Select
                     value={filters.user_id}
                     onChange={e => setFilter('user_id', e.target.value)}
-                  className="w-full border border-gray-200 rounded-lg pl-8 pr-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-brand-500 appearance-none"
-                  style={{ backgroundColor: '#1e2535' }}
+                  className="input pl-9"
                   >
-              <option value="" style={{ backgroundColor: '#1e2535', color: '#fff' }}>All Employees</option>
+              <option value="">All Employees</option>
               {users.filter(u => u.role === 'employee').map(u => (
-              <option key={u._id} value={u._id} style={{ backgroundColor: '#1e2535', color: '#fff' }}>{u.name}</option>
+              <option key={u._id} value={u._id}>{u.name}</option>
               ))}
-              </select>
+              </Select>
             </div>
           </div>
           <div>

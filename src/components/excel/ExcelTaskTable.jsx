@@ -23,6 +23,7 @@ import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import { TaskTime } from '../common/TaskTime'
+import Select from '../common/Select'
 
 // ── Status options ────────────────────────────────────────────────────────────
 const STATUSES = ['todo', 'in-progress', 'completed', 'on-hold', 'blocked', 'unassigned', 'cancelled']
@@ -256,13 +257,13 @@ export default function ExcelTaskTable({ projectId, tasks: externalTasks, onTask
                     {/* Priority */}
                     <td className="px-4 py-3">
                       {isEditing ? (
-                        <select
+                        <Select
                           value={editValues.priority}
                           onChange={e => setEditValues(v => ({ ...v, priority: e.target.value }))}
                           className="input py-1 text-xs"
                         >
                           {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
-                        </select>
+                        </Select>
                       ) : (
                         <span className={`flex items-center gap-1.5 text-xs ${PRIORITY_STYLES[task.priority]}`}>
                           <span className={`w-2 h-2 rounded-full ${PRIORITY_DOT[task.priority]}`} />
@@ -274,13 +275,13 @@ export default function ExcelTaskTable({ projectId, tasks: externalTasks, onTask
                     {/* Status */}
                     <td className="px-4 py-3">
                       {isEditing ? (
-                        <select
+                        <Select
                           value={editValues.status}
                           onChange={e => setEditValues(v => ({ ...v, status: e.target.value }))}
                           className="input py-1 text-xs"
                         >
                           {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-                        </select>
+                        </Select>
                       ) : (
                         <span className={`text-xs px-2.5 py-0.5 rounded-full border font-medium ${STATUS_STYLES[task.status] || STATUS_STYLES.todo}`}>
                           {task.status}
@@ -367,10 +368,10 @@ function FilterSelect({ label, value, onChange, options, placeholder }) {
   return (
     <div>
       <label className="block text-xs font-semibold text-gray-500 mb-1">{label}</label>
-      <select value={value} onChange={e => onChange(e.target.value)} className="input py-1.5 text-xs w-full">
+      <Select value={value} onChange={e => onChange(e.target.value)} className="input py-1.5 text-xs w-full">
         <option value="">{placeholder}</option>
         {options.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
+      </Select>
     </div>
   )
 }

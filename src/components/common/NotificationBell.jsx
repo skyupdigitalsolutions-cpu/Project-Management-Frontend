@@ -1,17 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Bell, Check, Trash2, ExternalLink, Reply, Send, X, Volume2, VolumeX, Settings2, Music, Play, ChevronRight, Upload, RotateCcw } from 'lucide-react'
+import { Bell, Check, Trash2, Send, X, Volume2, VolumeX, Settings2, Music, Play, ChevronRight, Upload, RotateCcw } from 'lucide-react'
 import api from '../../api/axios'
 import { useLiveUpdates } from '../../utils/liveUpdates'
 import { formatDistanceToNow } from 'date-fns'
 import toast from 'react-hot-toast'
 import { useAuth } from '../../context/AuthContext'
+import NotificationCard from './NotificationCard'
 
 // Utility
 
-function extractLink(message) {
-  const match = message?.match(/https?:\/\/[^\s]+/)
-  return match ? match[0] : null
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Audio Engine  (Web Audio API — no external files needed)
@@ -680,7 +677,7 @@ export default function NotificationBell() {
 
   const sendReply = async (notif) => {
     if (!replyText.trim()) { toast.error('Enter a reply message'); return }
-    const recipientId = notif.sender_id || notif.user_id
+    const recipientId = notif.sender_id?._id ?? notif.sender_id
     if (!recipientId) { toast.error('Cannot determine reply recipient'); return }
     setReplying(true)
     try {
@@ -727,7 +724,7 @@ export default function NotificationBell() {
 
       {/* ── Notification Panel ── */}
       {open && !showSettings && (
-        <div className="absolute right-0 top-11 w-80 max-w-[calc(100vw-2rem)] bg-white border border-gray-200 rounded-2xl shadow-2xl z-50 animate-slide-up">
+        <div className="absolute right-0 top-11 w-96 max-w-[calc(100vw-2rem)] overflow-hidden bg-white border border-gray-200 rounded-2xl shadow-2xl z-50 animate-slide-up">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
             <span className="text-sm font-semibold text-gray-800">Notifications</span>
@@ -755,14 +752,14 @@ export default function NotificationBell() {
               {unread > 0 && (
                 <button
                   onClick={markAll}
-                  className="text-[16px] text-primary hover:text-primary px-2 py-1 rounded hover:bg-gray-50 flex items-center gap-1"
+                  className="whitespace-nowrap text-xs font-medium text-primary hover:text-primary px-2 py-1 rounded hover:bg-gray-50 flex items-center gap-1"
                 >
                   <Check size={12} /> Mark all read
                 </button>
               )}
               <button
                 onClick={clearAll}
-                className="text-[16px] text-red-400 hover:text-red-300 px-2 py-1 rounded hover:bg-gray-50 flex items-center gap-1"
+                className="whitespace-nowrap text-xs font-medium text-red-600 px-2 py-1 rounded hover:bg-gray-50 flex items-center gap-1"
               >
                 <Trash2 size={12} /> Clear
               </button>
@@ -786,7 +783,7 @@ export default function NotificationBell() {
           </div>
 
           {/* Notification list */}
-          <div className="max-h-80 overflow-y-auto">
+          <ul className="max-h-96 overflow-y-auto divide-y divide-gray-100">
             {loading ? (
               <div className="flex justify-center py-6">
                 <div className="w-5 h-5 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
@@ -794,62 +791,14 @@ export default function NotificationBell() {
             ) : notifs.length === 0 ? (
               <div className="text-center py-8 text-neutral text-sm">No notifications</div>
             ) : notifs.map(n => {
-              const isMeeting  = n.type === 'meeting_invite'
-              const isTask     = [
-                'task_assigned', 'task_updated', 'task_completed',
-                'task_reminder', 'task_overdue', 'task_comment',
-              ].includes(n.type)
-              const joinLink   = isMeeting ? extractLink(n.message) : null
-              const displayMsg = isMeeting && joinLink
-                ? n.message.replace(/Join:\s*https?:\/\/[^\s]+/, '').trim()
-                : n.message
               const isReplying = replyId === n._id
 
               return (
-                <div
-                  key={n._id}
-                  className={`px-4 py-3 border-b border-gray-100 transition-colors ${!n.is_read ? 'border-l-2 border-l-brand-500' : ''}`}
+                <NotificationCard
+                  key={n._id} compact notification={n} unread={!n.is_read}
+                  time={formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
+                  onReply={canReply && n.sender_id && !isReplying ? () => openReply(n) : undefined}
                 >
-                  {isMeeting && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-purple-50 text-primary px-1.5 py-0.5 rounded-full mb-1">
-                      📅 Meeting invite
-                    </span>
-                  )}
-                  {isTask && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-emerald-600/20 text-emerald-400 px-1.5 py-0.5 rounded-full mb-1">
-                      ✅ Task
-                    </span>
-                  )}
-
-                  <p className={`text-sm leading-snug ${n.is_read ? 'text-neutral' : 'text-gray-700'}`}>
-                    {displayMsg}
-                  </p>
-
-                  {joinLink && (
-                    <a
-                      href={joinLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 mt-1.5 text-[16px] text-primary hover:text-primary bg-purple-50 hover:bg-purple-50 px-2.5 py-1 rounded-lg transition-colors font-medium"
-                    >
-                      <ExternalLink size={11} /> Join Meeting
-                    </a>
-                  )}
-
-                  <div className="flex items-center justify-between mt-1">
-                    <p className="text-[16px] text-neutral">
-                      {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
-                    </p>
-                    {canReply && !isReplying && (
-                      <button
-                        onClick={() => openReply(n)}
-                        className="text-[16px] text-neutral hover:text-primary flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-gray-50 transition-colors"
-                      >
-                        <Reply size={11} /> Reply
-                      </button>
-                    )}
-                  </div>
-
                   {canReply && isReplying && (
                     <div className="mt-2 space-y-1.5">
                       <textarea
@@ -871,7 +820,7 @@ export default function NotificationBell() {
                         <button
                           onClick={() => sendReply(n)}
                           disabled={replying || !replyText.trim()}
-                          className="text-[16px] text-gray-800 bg-brand-600 hover:bg-brand-500 disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors font-medium"
+                          className="text-sm text-white bg-primary hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors font-medium"
                         >
                           {replying
                             ? <span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
@@ -882,10 +831,10 @@ export default function NotificationBell() {
                       </div>
                     </div>
                   )}
-                </div>
+                </NotificationCard>
               )
             })}
-          </div>
+          </ul>
         </div>
       )}
     </div>

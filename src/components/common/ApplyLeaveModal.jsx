@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 import { submitLeave } from '../../api/axios'
 import { LEAVE_TYPES } from '../../utils/leaveTypes'
 import { Modal, Spinner } from './UI'
+import Select from './Select'
 
 const STEPS      = ['Leave details', 'Reason', 'Review']
 const MIN_REASON = 20
@@ -182,10 +183,10 @@ export default function ApplyLeaveModal({ onClose, onSuccess }) {
       {step === 1 && (
         <div className="space-y-5">
           <Field label="Leave type" required error={errors.leave_type} hint={type?.description}>
-            <select aria-label="Leave type" className="input" value={form.leave_type} onChange={e => set('leave_type', e.target.value)}>
+            <Select aria-label="Leave type" className="input" value={form.leave_type} onChange={e => set('leave_type', e.target.value)}>
               <option value="">Select leave type</option>
               {LEAVE_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
+            </Select>
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">

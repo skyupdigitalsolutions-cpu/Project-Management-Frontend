@@ -39,17 +39,13 @@ import {
   PageHeader, StatCard, SearchInput, SelectInput, Modal, ConfirmModal,
   FormField, StatusBadge, Spinner, EmptyState
 } from '../../components/common/UI'
+import Select from '../../components/common/Select'
+import { DEPARTMENTS } from '../../utils/departments'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const ROLES        = ['admin', 'manager', 'employee']
 const STATUSES     = ['active', 'inactive', 'on-leave']
-const DEPARTMENTS  = [
-  'SEO', 'Performance Marketing', 'Social Media Marketing', 'Content Marketing','IT','Facilities Management','Digital Marketing',
-  'Email Marketing', 'Web Design & Development', 'Graphic Design','Sales',
-  'Video & Creative Production', 'Analytics & Reporting',
-  'Business Development', 'Account Management', 'HR & Admin',
-]
 const GENDERS         = ['Male', 'Female', 'Non-binary', 'Prefer not to say']
 const BLOOD_GROUPS    = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
 const MARITAL_STATUSES = ['Single', 'Married', 'Divorced', 'Widowed']
@@ -816,26 +812,26 @@ export default function AdminUsers() {
                   <input className="input" value={form.phone} onChange={e => f('phone', e.target.value)} placeholder="+91 99999 00000" />
                 </FormField>
                 <FormField label="Role *">
-                  <select className="input" value={form.role} onChange={e => f('role', e.target.value)}>
+                  <Select className="input" value={form.role} onChange={e => f('role', e.target.value)}>
                     {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField label="Department *">
-                  <select className="input" value={form.department} onChange={e => f('department', e.target.value)}>
+                  <Select className="input" value={form.department} onChange={e => f('department', e.target.value)}>
                     <option value="">Select department</option>
                     {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="Designation *">
                   <input className="input" value={form.designation} onChange={e => f('designation', e.target.value)} placeholder="e.g. Senior Developer" />
                 </FormField>
               </div>
               <FormField label="Status">
-                <select className="input" value={form.status} onChange={e => f('status', e.target.value)}>
+                <Select className="input" value={form.status} onChange={e => f('status', e.target.value)}>
                   {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
+                </Select>
               </FormField>
               <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
                 <div className="flex items-center justify-between">
@@ -869,19 +865,19 @@ export default function AdminUsers() {
                   <input className="input" type="date" value={form.dateOfBirth} onChange={e => f('dateOfBirth', e.target.value)} />
                 </FormField>
                 <FormField label="Gender">
-                  <select className="input" value={form.gender} onChange={e => f('gender', e.target.value)}>
+                  <Select className="input" value={form.gender} onChange={e => f('gender', e.target.value)}>
                     <option value="">Select gender</option>
                     {GENDERS.map(g => <option key={g} value={g}>{g}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="Nationality">
                   <input className="input" value={form.nationality} onChange={e => f('nationality', e.target.value)} placeholder="e.g. Indian" />
                 </FormField>
                 <FormField label="Marital Status">
-                  <select className="input" value={form.maritalStatus} onChange={e => f('maritalStatus', e.target.value)}>
+                  <Select className="input" value={form.maritalStatus} onChange={e => f('maritalStatus', e.target.value)}>
                     <option value="">Select status</option>
                     {MARITAL_STATUSES.map(m => <option key={m} value={m}>{m}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
               </div>
               <FormField label="Permanent Address">
@@ -971,10 +967,10 @@ export default function AdminUsers() {
               <SectionHeader icon={Heart} title="Health Information" color="red" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField label="Blood Group">
-                  <select className="input" value={form.bloodGroup} onChange={e => f('bloodGroup', e.target.value)}>
+                  <Select className="input" value={form.bloodGroup} onChange={e => f('bloodGroup', e.target.value)}>
                     <option value="">Select blood group</option>
                     {BLOOD_GROUPS.map(b => <option key={b} value={b}>{b}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="Medical Conditions">
                   <input className="input" value={form.medicalConditions} onChange={e => f('medicalConditions', e.target.value)} placeholder="Any known conditions (optional)" />
@@ -986,10 +982,10 @@ export default function AdminUsers() {
                   <input className="input" value={form.insuranceNomineeName} onChange={e => f('insuranceNomineeName', e.target.value)} />
                 </FormField>
                 <FormField label="Relationship">
-                  <select className="input" value={form.insuranceNomineeRelation} onChange={e => f('insuranceNomineeRelation', e.target.value)}>
+                  <Select className="input" value={form.insuranceNomineeRelation} onChange={e => f('insuranceNomineeRelation', e.target.value)}>
                     <option value="">Select relationship</option>
                     {RELATIONSHIPS.map(r => <option key={r} value={r}>{r}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
               </div>
             </div>
@@ -1003,10 +999,10 @@ export default function AdminUsers() {
                   <input className="input" value={form.emergencyContactName} onChange={e => f('emergencyContactName', e.target.value)} />
                 </FormField>
                 <FormField label="Relationship">
-                  <select className="input" value={form.emergencyContactRelation} onChange={e => f('emergencyContactRelation', e.target.value)}>
+                  <Select className="input" value={form.emergencyContactRelation} onChange={e => f('emergencyContactRelation', e.target.value)}>
                     <option value="">Select relationship</option>
                     {RELATIONSHIPS.map(r => <option key={r} value={r}>{r}</option>)}
-                  </select>
+                  </Select>
                 </FormField>
                 <FormField label="Phone *">
                   <input className="input" value={form.emergencyContactPhone} onChange={e => f('emergencyContactPhone', e.target.value)} />
@@ -1161,9 +1157,9 @@ export default function AdminUsers() {
         }
       >
         <FormField label="New Role">
-          <select className="input" value={form.role} onChange={e => f('role', e.target.value)}>
+          <Select className="input" value={form.role} onChange={e => f('role', e.target.value)}>
             {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
-          </select>
+          </Select>
         </FormField>
       </Modal>
 
@@ -1294,19 +1290,19 @@ export function MyProfilePanel({ userId }) {
                       <input className="input" type="date" value={form.dateOfBirth || ''} onChange={e => f('dateOfBirth', e.target.value)} />
                     </FormField>
                     <FormField label="Gender">
-                      <select className="input" value={form.gender || ''} onChange={e => f('gender', e.target.value)}>
+                      <Select className="input" value={form.gender || ''} onChange={e => f('gender', e.target.value)}>
                         <option value="">Select</option>
                         {GENDERS.map(g => <option key={g} value={g}>{g}</option>)}
-                      </select>
+                      </Select>
                     </FormField>
                     <FormField label="Nationality">
                       <input className="input" value={form.nationality || ''} onChange={e => f('nationality', e.target.value)} />
                     </FormField>
                     <FormField label="Marital Status">
-                      <select className="input" value={form.maritalStatus || ''} onChange={e => f('maritalStatus', e.target.value)}>
+                      <Select className="input" value={form.maritalStatus || ''} onChange={e => f('maritalStatus', e.target.value)}>
                         <option value="">Select</option>
                         {MARITAL_STATUSES.map(m => <option key={m} value={m}>{m}</option>)}
-                      </select>
+                      </Select>
                     </FormField>
                   </div>
                   <FormField label="Permanent Address">
@@ -1410,10 +1406,10 @@ export function MyProfilePanel({ userId }) {
               {editing ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField label="Blood Group">
-                    <select className="input" value={form.bloodGroup || ''} onChange={e => f('bloodGroup', e.target.value)}>
+                    <Select className="input" value={form.bloodGroup || ''} onChange={e => f('bloodGroup', e.target.value)}>
                       <option value="">Select</option>
                       {BLOOD_GROUPS.map(b => <option key={b} value={b}>{b}</option>)}
-                    </select>
+                    </Select>
                   </FormField>
                   <FormField label="Medical Conditions">
                     <input className="input" value={form.medicalConditions || ''} onChange={e => f('medicalConditions', e.target.value)} />
@@ -1422,10 +1418,10 @@ export function MyProfilePanel({ userId }) {
                     <input className="input" value={form.insuranceNomineeName || ''} onChange={e => f('insuranceNomineeName', e.target.value)} />
                   </FormField>
                   <FormField label="Nominee Relationship">
-                    <select className="input" value={form.insuranceNomineeRelation || ''} onChange={e => f('insuranceNomineeRelation', e.target.value)}>
+                    <Select className="input" value={form.insuranceNomineeRelation || ''} onChange={e => f('insuranceNomineeRelation', e.target.value)}>
                       <option value="">Select</option>
                       {RELATIONSHIPS.map(r => <option key={r} value={r}>{r}</option>)}
-                    </select>
+                    </Select>
                   </FormField>
                 </div>
               ) : (
@@ -1448,10 +1444,10 @@ export function MyProfilePanel({ userId }) {
                     <input className="input" value={form.emergencyContactName || ''} onChange={e => f('emergencyContactName', e.target.value)} />
                   </FormField>
                   <FormField label="Relationship">
-                    <select className="input" value={form.emergencyContactRelation || ''} onChange={e => f('emergencyContactRelation', e.target.value)}>
+                    <Select className="input" value={form.emergencyContactRelation || ''} onChange={e => f('emergencyContactRelation', e.target.value)}>
                       <option value="">Select</option>
                       {RELATIONSHIPS.map(r => <option key={r} value={r}>{r}</option>)}
-                    </select>
+                    </Select>
                   </FormField>
                   <FormField label="Phone">
                     <input className="input" value={form.emergencyContactPhone || ''} onChange={e => f('emergencyContactPhone', e.target.value)} />
