@@ -39,7 +39,7 @@ function PersonSelect({ value, onChange, people, suggested, suggestedLabel, empt
   )
 }
 
-function TaskRow({ task, date, lead, people, deptPeople, matchesRole, noLead, onChange, onRemove }) {
+function TaskRow({ task, date, people, deptPeople, matchesRole, unassignedLabel, onChange, onRemove }) {
   const [open, setOpen] = useState(false)
   const rolePeople = task.required_role && matchesRole
     ? people.filter(p => matchesRole(p.designation, task.required_role)) : []
@@ -53,7 +53,7 @@ function TaskRow({ task, date, lead, people, deptPeople, matchesRole, noLead, on
           label="Assign to" value={task.assignee_id} onChange={v => onChange({ assignee_id: v })}
           people={people} suggested={rolePeople.length ? rolePeople : deptPeople}
           suggestedLabel={rolePeople.length ? 'Matching role' : 'This department'}
-          empty={lead ? `${lead.name} (lead)` : noLead}
+          empty={unassignedLabel}
         />
         <Select className="input" aria-label="Priority" value={task.priority} onChange={e => onChange({ priority: e.target.value })}>
           {PRIORITIES.map(p => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}
@@ -101,11 +101,10 @@ function TaskRow({ task, date, lead, people, deptPeople, matchesRole, noLead, on
   )
 }
 
-function AssignmentCard({ item, index, project, people, matchesRole, noLead, onChange, onRemove }) {
+function AssignmentCard({ item, index, project, people, matchesRole, unassignedLabel, onChange, onRemove }) {
   const [open, setOpen] = useState(true)
   const [more, setMore] = useState(false)
   const dates      = assignmentDates(item, project)
-  const lead       = people.find(p => p._id === item.assignee_id)
   const deptPeople = item.department ? people.filter(p => normDept(p.department) === normDept(item.department)) : []
   const setTasks   = (tasks) => onChange({ tasks })
 
@@ -117,7 +116,7 @@ function AssignmentCard({ item, index, project, people, matchesRole, noLead, onC
           <span className="min-w-0">
             <span className="block text-sm font-semibold text-gray-900 truncate">{item.title || `Assignment ${index + 1}`}</span>
             <span className="block text-xs text-gray-500 truncate">
-              {[item.department, plural(item.tasks.length, 'task'), lead && `Lead: ${lead.name}`].filter(Boolean).join(' · ')}
+              {[item.department, plural(item.tasks.length, 'task')].filter(Boolean).join(' · ')}
             </span>
           </span>
         </button>
@@ -127,7 +126,7 @@ function AssignmentCard({ item, index, project, people, matchesRole, noLead, onC
 
       {open && (
         <div className="border-t border-gray-100 p-4 space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Assignment title *">
               <input className="input" placeholder="e.g. Website design" value={item.title} onChange={e => onChange({ title: e.target.value })} />
             </Field>
@@ -137,11 +136,6 @@ function AssignmentCard({ item, index, project, people, matchesRole, noLead, onC
                 {departmentOptions(item.department).map(d => <option key={d} value={d}>{d}</option>)}
               </Select>
             </Field>
-            <Field label="Lead">
-              <PersonSelect label="Lead" value={item.assignee_id} onChange={v => onChange({ assignee_id: v })}
-                people={people} suggested={deptPeople} suggestedLabel="This department" empty="No lead" />
-              <span className="block mt-1 text-xs text-gray-500">Gets every task below that has no person selected</span>
-            </Field>
             {more && (
               <>
                 <Field label="Start date">
@@ -150,7 +144,7 @@ function AssignmentCard({ item, index, project, people, matchesRole, noLead, onC
                 <Field label="End date">
                   <input className="input" type="date" value={dates.end_date} onChange={e => onChange({ end_date: e.target.value })} />
                 </Field>
-                <Field label="Description" className="sm:col-span-3">
+                <Field label="Description" className="sm:col-span-2">
                   <textarea className="input resize-none" rows={2} value={item.description} onChange={e => onChange({ description: e.target.value })} />
                 </Field>
               </>
@@ -168,7 +162,7 @@ function AssignmentCard({ item, index, project, people, matchesRole, noLead, onC
               {item.tasks.map((task, i) => (
                 <TaskRow
                   key={task.id} task={task} date={taskDate(task, item, project)}
-                  lead={lead} people={people} deptPeople={deptPeople} matchesRole={matchesRole} noLead={noLead}
+                  people={people} deptPeople={deptPeople} matchesRole={matchesRole} unassignedLabel={unassignedLabel}
                   onChange={patch => setTasks(item.tasks.map((t, ti) => ti === i ? { ...t, ...patch } : t))}
                   onRemove={() => setTasks(item.tasks.filter((_, ti) => ti !== i))}
                 />
@@ -186,8 +180,8 @@ function AssignmentCard({ item, index, project, people, matchesRole, noLead, onC
 }
 
 /** project needs start_date and end_date; matchesRole(designation, role) is optional.
- *  noLead = what an empty "Assign to" means when the assignment has no lead. */
-export default function AssignmentsEditor({ title = 'Assignments & Tasks', assignments, onChange, project, people = [], matchesRole, noLead = 'Unassigned' }) {
+ *  unassignedLabel = what an empty "Assign to" shows. */
+export default function AssignmentsEditor({ title = 'Assignments & Tasks', assignments, onChange, project, people = [], matchesRole, unassignedLabel = 'Unassigned' }) {
   const taskCount   = assignments.reduce((n, a) => n + a.tasks.length, 0)
 
   return (
@@ -203,7 +197,7 @@ export default function AssignmentsEditor({ title = 'Assignments & Tasks', assig
       </div>
       {assignments.map((item, i) => (
         <AssignmentCard
-          key={item.id} item={item} index={i} project={project} people={people} matchesRole={matchesRole} noLead={noLead}
+          key={item.id} item={item} index={i} project={project} people={people} matchesRole={matchesRole} unassignedLabel={unassignedLabel}
           onChange={patch => onChange(assignments.map((a, ai) => ai === i ? { ...a, ...patch } : a))}
           onRemove={() => onChange(assignments.filter((_, ai) => ai !== i))}
         />

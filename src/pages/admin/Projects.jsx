@@ -208,12 +208,8 @@ function runAutoAssign({ assignments, employees, workloads, projectStart, projec
 
   return assignments.map(asgn => {
     const deptPool  = employees.filter(e => matchScore(e.department, asgn.department) > 0)
-    const asgnPool  = deptPool.length ? deptPool : employees
     const asgnStart = asgn.start_date || projectStart
     const asgnEnd   = asgn.end_date   || projectEnd
-
-    const asgnResult = pickBest({ candidates: asgnPool, requiredDept: asgn.department, priority: 'medium', taskStart: asgnStart, taskEnd: asgnEnd, workloads, inProjectAssigned: tracker })
-    if (asgnResult?.emp) bump(asgnResult.emp._id)
 
     const taskResults = asgn.tasks.map(task => {
       const roleAll   = employees.filter(e => roleFamilyMatch(e.designation, task.required_role))
@@ -234,7 +230,7 @@ function runAutoAssign({ assignments, employees, workloads, projectStart, projec
       return { task, result: taskResult }
     })
 
-    return { asgn, asgnResult, taskResults }
+    return { asgn, taskResults }
   })
 }
 
@@ -892,7 +888,7 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
     if (!r) return null
     if (si !== undefined) return r.taskResults[ti]?.subResults[si]?.result?.emp || null
     if (ti !== undefined) return r.taskResults[ti]?.result?.emp || null
-    return r.asgnResult?.emp || null
+    return null
   }
 
   const setOv = (key, empId) => { setOverrides(p => ({ ...p, [key]: empId })); setApplied(false) }
@@ -901,7 +897,6 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
     if (!results) return
     const updated = assignments.map((asgn, ai) => ({
       ...asgn,
-      assignee_id: resolve(ai)?._id || '',
       tasks: asgn.tasks.map((task, ti) => ({
         ...task,
         assignee_id: resolve(ai, ti)?._id || '',
@@ -913,7 +908,6 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
   }
 
   const stats = results ? {
-    asgnFilled: results.filter(r => r.asgnResult?.emp).length,
     taskTotal:  results.reduce((n, r) => n + r.taskResults.length, 0),
     taskFilled: results.reduce((n, r) => n + r.taskResults.filter(tr => tr.result?.emp).length, 0),
     busyCount:  results.reduce((n, r) => n + r.taskResults.filter(tr => tr.result?.isBusy).length, 0),
@@ -995,7 +989,7 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
-                { label: 'Assignments',   value: `${stats.asgnFilled}/${results.length}`, color: '#6366f1' },
+                { label: 'Assignments',   value: results.length, color: '#6366f1' },
                 { label: 'Tasks assigned', value: `${stats.taskFilled}/${stats.taskTotal}`, color: '#10b981' },
                 { label: 'Busy fallback',  value: stats.busyCount,  color: '#f59e0b' },
                 { label: 'Role fallback',  value: stats.fallback,   color: '#ef4444' },
@@ -1013,17 +1007,6 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
                   <span className="w-5 h-5 rounded-md bg-blue-100 text-blue-600 text-[10px] font-bold flex items-center justify-center flex-shrink-0">{ai + 1}</span>
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-semibold text-gray-900 truncate">{r.asgn.title || 'Untitled'}{r.asgn.department && <span className="text-gray-400 font-normal"> · {r.asgn.department}</span>}</p>
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    {(() => { const emp = resolve(ai); return emp
-                      ? <span className="flex items-center gap-1 text-[10px] text-gray-700"><EmpAvatar emp={emp} /> {emp.name}</span>
-                      : <span className="text-[10px] text-red-400 flex items-center gap-1"><UserX size={10} /> Unassigned</span>
-                    })()}
-                    <Select value={overrides[`${ai}`] ?? (r.asgnResult?.emp?._id || '')} onChange={e => setOv(`${ai}`, e.target.value)}
-                      className="text-[10px] border border-gray-200 rounded px-1.5 py-1 bg-white outline-none focus:ring-1 focus:ring-blue-400 max-w-[120px]">
-                      <option value="">— Lead —</option>
-                      {employees.map(e => <option key={e._id} value={e._id}>{e.name}</option>)}
-                    </Select>
                   </div>
                 </div>
 
@@ -1161,7 +1144,6 @@ function TeamAndTasksStep({
 
     const keep = new Set(selectedTeamIds || [])
     assignments.forEach(a => {
-      if (a.assignee_id) keep.add(a.assignee_id)
       a.tasks.forEach(t => {
         if (t.assignee_id) keep.add(t.assignee_id)
         // ;(t.subTasks || []).forEach(s => { if (s.assignee_id) keep.add(s.assignee_id) })
@@ -1234,7 +1216,7 @@ function TeamAndTasksStep({
           title={assignMode === 'manual' ? 'Assignments & Tasks' : 'Generated Assignments & Tasks'}
           assignments={assignments} onChange={setAssignments} people={employees}
           project={{ start_date: projectStart, end_date: projectEnd }} matchesRole={roleFamilyMatch}
-          noLead="Automatic"
+          unassignedLabel="Automatic"
         />
       )}
     </div>
@@ -1246,7 +1228,7 @@ function ReviewStep({ project, clientId, clients, assignments, assignMode, docFi
   const totalTasks    = assignments.reduce((n, a) => n + a.tasks.length, 0)
   // SUBTASKS (disabled for now) — remove the // to bring them back
   // const totalSubs     = assignments.reduce((n, a) => n + a.tasks.reduce((m, t) => m + (t.subTasks?.length || 0), 0), 0)
-  const assignedCount = assignments.reduce((n, a) => n + a.tasks.filter(t => t.assignee_id || a.assignee_id).length, 0)
+  const assignedCount = assignments.reduce((n, a) => n + a.tasks.filter(t => t.assignee_id).length, 0)
   const client        = clients.find(c => c._id === clientId)
   const typesLabel    = PROJECT_TYPES.filter(t => project.project_types?.includes(t.value)).map(t => t.label).join(', ') || '—'
 
@@ -1294,17 +1276,15 @@ function ReviewStep({ project, clientId, clients, assignments, assignMode, docFi
           <SectionHeader icon={Users} title="Team & Tasks" subtitle={`${assignments.length} assignments · ${totalTasks} tasks (${assignedCount} assigned)`} />
           <div className="divide-y divide-gray-100">
             {assignments.map((a, i) => {
-              const lead = a.assignee_id ? employees.find(e => e._id === a.assignee_id) : null
               return (
                 <div key={a.id} className="px-5 py-3">
                   <div className="flex items-start gap-2 mb-1">
                     <p className="text-sm font-semibold text-gray-900 flex-1">{i + 1}. {a.title || <span className="text-gray-400 italic">Untitled</span>}</p>
-                    {lead && <span className="flex items-center gap-1 text-[10px] text-blue-600 px-2 py-0.5 rounded-full bg-blue-50 border border-blue-100"><EmpAvatar emp={lead} /> Lead: {lead.name}</span>}
                   </div>
                   <p className="text-xs text-gray-400 mb-2">{a.department} · {a.tasks.length} task{a.tasks.length !== 1 ? 's' : ''}</p>
                   <div className="space-y-1">
                     {a.tasks.map(t => {
-                      const emp = employees.find(e => e._id === (t.assignee_id || a.assignee_id))
+                      const emp = employees.find(e => e._id === t.assignee_id)
                       return (
                         <div key={t.id} className="flex items-center gap-2 text-xs text-gray-500">
                           <span className="w-1.5 h-1.5 rounded-full bg-gray-300 flex-shrink-0" />

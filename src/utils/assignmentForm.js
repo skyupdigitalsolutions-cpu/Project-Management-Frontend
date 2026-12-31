@@ -2,7 +2,7 @@
  * utils/assignmentForm.js
  * Form data for "Assignments & Tasks" when a project is created or edited.
  *
- *   Project → Assignment (title, department, lead, dates) → Task
+ *   Project → Assignment (title, department, dates) → Task
  *
  * Dates that are left alone follow the level above:
  *   assignment dates = project dates · task date = assignment end date
@@ -18,7 +18,7 @@ export const emptyTask = () => ({
 
 export const emptyAssignment = () => ({
   id: uid(), department: '', title: '', description: '',
-  start_date: '', end_date: '', estimated_hours: '', assignee_id: '',
+  start_date: '', end_date: '', estimated_hours: '',
   tasks: [emptyTask()],
 })
 
@@ -46,13 +46,13 @@ export function checkAssignments(assignments, project) {
   return null
 }
 
-/** Form → what the API expects. A task without its own person goes to the assignment lead. */
+/** Form → what the API expects. */
 export function toAssignmentPayload(a, project) {
   const dates = assignmentDates(a, project)
   const tasks = a.tasks.filter(t => t.title.trim()).map(({ id: _id, assignee_id, subTasks: _subs, ...t }) => ({
     ...t,
     title:           t.title.trim(),
-    assigned_to:     assignee_id || a.assignee_id || null,
+    assigned_to:     assignee_id || null,
     due_date:        taskDate(t, a, project),
     estimated_hours: t.estimated_hours !== '' && t.estimated_hours != null ? Number(t.estimated_hours) : null,
   }))
@@ -62,7 +62,7 @@ export function toAssignmentPayload(a, project) {
     description:     a.description || '',
     ...dates,
     estimated_hours: a.estimated_hours || '',
-    members:         [...new Set([a.assignee_id, ...tasks.map(t => t.assigned_to)].filter(Boolean))],
+    members:         [...new Set(tasks.map(t => t.assigned_to).filter(Boolean))],
     tasks,
   }
 }
