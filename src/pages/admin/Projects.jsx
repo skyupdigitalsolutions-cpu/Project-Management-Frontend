@@ -7,7 +7,7 @@ import {
   FolderKanban, FolderCheck, FolderClock, Users, ChevronLeft,
   ChevronDown, ChevronUp, ClipboardList, AlertCircle,
   Calendar, Hash, Building2,
-  CheckCircle2, Loader2, ListTree,
+  CheckCircle2, Loader2,
   Save, X, FileText, Upload, Zap,
   UserCheck, UserX, Shuffle, Info, BadgeAlert,
 } from 'lucide-react'
@@ -15,6 +15,10 @@ import api from '../../api/axios'
 import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import { projectPeopleLabel } from '../../utils/projectPeople'
 import PeoplePicker from '../../components/common/PeoplePicker'
+import AssignmentsEditor from '../../components/common/AssignmentsEditor'
+import {
+  emptyTask, emptyAssignment, isBlankAssignment, checkAssignments, toAssignmentPayload,
+} from '../../utils/assignmentForm'
 import toast from 'react-hot-toast'
 import { departmentsForTypes, normDept } from '../../utils/projectTypeDepartments'
 import { format } from 'date-fns'
@@ -68,27 +72,6 @@ const PROJECT_TYPES = [
 
 // Project type → departments mapping lives in utils/projectTypeDepartments.js
 // (shared with the task assign dropdowns).
-
-// ─── ID helpers ───────────────────────────────────────────────────────────────
-const uid = () => `${Date.now()}-${Math.floor(Math.random() * 1e6)}`
-
-const emptySubTask = () => ({
-  id: uid(), title: '', description: '', priority: 'medium',
-  due_date: '', estimated_hours: '', required_role: '', assignee_id: '',
-})
-
-const emptyTask = () => ({
-  id: uid(), title: '', description: '', priority: 'medium',
-  due_date: '', estimated_hours: '', required_role: '', assignee_id: '',
-  requires_permission: false, permission_description: '',
-  subTasks: [],
-})
-
-const emptyAssignment = () => ({
-  id: uid(), department: '', title: '', description: '',
-  start_date: '', end_date: '', estimated_hours: '', assignee_id: '',
-  tasks: [emptyTask()],
-})
 
 const emptyProject = () => ({
   title: '', description: '', assignees: [],
@@ -239,15 +222,15 @@ function runAutoAssign({ assignments, employees, workloads, projectStart, projec
       const taskResult = pickBest({ candidates: pool, requiredRole: task.required_role, requiredDept: asgn.department, priority: task.priority || 'medium', taskStart: task.due_date || asgnStart, taskEnd: task.due_date || asgnEnd, workloads, inProjectAssigned: tracker })
       if (taskResult?.emp) bump(taskResult.emp._id)
 
-      const subResults = (task.subTasks || []).map(sub => {
-        const subRoleAll  = employees.filter(e => roleFamilyMatch(e.designation, sub.required_role))
-        const subPool     = subRoleAll.length ? subRoleAll : pool
-        const subResult   = pickBest({ candidates: subPool, requiredRole: sub.required_role, requiredDept: asgn.department, priority: sub.priority || task.priority || 'medium', taskStart: sub.due_date || task.due_date, taskEnd: sub.due_date || task.due_date, workloads, inProjectAssigned: tracker })
-        if (subResult?.emp) bump(subResult.emp._id)
-        return { sub, result: subResult }
-      })
-
-      return { task, result: taskResult, subResults }
+      // SUBTASKS (disabled for now) — remove the // to bring them back
+      // const subResults = (task.subTasks || []).map(sub => {
+      //   const subRoleAll  = employees.filter(e => roleFamilyMatch(e.designation, sub.required_role))
+      //   const subPool     = subRoleAll.length ? subRoleAll : pool
+      //   const subResult   = pickBest({ candidates: subPool, requiredRole: sub.required_role, requiredDept: asgn.department, priority: sub.priority || task.priority || 'medium', taskStart: sub.due_date || task.due_date, taskEnd: sub.due_date || task.due_date, workloads, inProjectAssigned: tracker })
+      //   if (subResult?.emp) bump(subResult.emp._id)
+      //   return { sub, result: subResult }
+      // })
+      return { task, result: taskResult }
     })
 
     return { asgn, asgnResult, taskResults }
@@ -574,175 +557,41 @@ function ClientStep({ clientId, setClientId, clients, clientsLoading }) {
 }
 
 // ─── Sub-Task Card ────────────────────────────────────────────────────────────
-function SubTaskCard({ sub, subIdx, total, onRemove, onUpdate, employees = [] }) {
-  const roleMatches = sub.required_role ? employees.filter(e => roleFamilyMatch(e.designation, sub.required_role)) : []
-  return (
-    <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-3 space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-indigo-500 uppercase tracking-wider">Sub-Task {subIdx + 1}</span>
-        {total > 0 && <DangerBtn onClick={onRemove}><X size={10} /> Remove</DangerBtn>}
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <Field label="Sub-Task Title" required><input value={sub.title} onChange={e => onUpdate('title', e.target.value)} placeholder="e.g. Write copy" className={inputCls} style={inputStyle} /></Field>
-        <Field label="Required Role"><input value={sub.required_role} onChange={e => onUpdate('required_role', e.target.value)} placeholder="e.g. copywriter" className={inputCls} style={inputStyle} /></Field>
-        <Field label="Priority">
-          <select value={sub.priority} onChange={e => onUpdate('priority', e.target.value)} className={inputCls} style={inputStyle}>
-            {TASK_PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
-          </select>
-        </Field>
-        <Field label="Tentative Date"><input type="date" value={sub.due_date} onChange={e => onUpdate('due_date', e.target.value)} className={inputCls} style={inputStyle} /></Field>
-        <div className="sm:col-span-2">
-          <Field label="Assign Employee">
-            <select value={sub.assignee_id} onChange={e => onUpdate('assignee_id', e.target.value)} className={inputCls} style={inputStyle}>
-              <option value="">— Unassigned —</option>
-              {roleMatches.length > 0 && <optgroup label="✓ Role Match">{roleMatches.map(e => <option key={e._id} value={e._id}>{e.name} · {e.designation}</option>)}</optgroup>}
-              {employees.filter(e => !roleMatches.find(r => r._id === e._id)).map(e => <option key={e._id} value={e._id}>{e.name} · {e.designation} ({e.department})</option>)}
-            </select>
-          </Field>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ─── Task Card ────────────────────────────────────────────────────────────────
-function TaskCard({ task, tIdx, aIdx, total, onRemove, onUpdate, onAddSubTask, onRemoveSubTask, onUpdateSubTask, employees = [], deptEmployees = [] }) {
-  const [showSubs, setShowSubs] = useState(false)
-  const subCount  = (task.subTasks || []).length
-  const roleMatches = task.required_role ? employees.filter(e => roleFamilyMatch(e.designation, task.required_role)) : []
-  const pool      = roleMatches.length > 0 ? roleMatches : deptEmployees.length > 0 ? deptEmployees : []
-  const assigned  = employees.find(e => e._id === task.assignee_id)
-  const mismatch  = assigned && task.required_role && !roleFamilyMatch(assigned.designation, task.required_role)
-
-  return (
-    <div className="rounded-lg overflow-hidden border border-gray-100 bg-gray-50">
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 bg-white">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Task {tIdx + 1}</span>
-          {assigned && <span className="flex items-center gap-1 text-[10px] text-blue-600 px-1.5 py-0.5 rounded bg-blue-50 border border-blue-100"><EmpAvatar emp={assigned} /> {assigned.name}</span>}
-        </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setShowSubs(s => !s)}
-            className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-md font-medium" style={{ backgroundColor: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)', color: '#6366f1' }}>
-            <ListTree size={11} />{subCount > 0 ? `${subCount} Sub-Task${subCount > 1 ? 's' : ''}` : 'Sub-Tasks'}{showSubs ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
-          </button>
-          {total > 1 && <DangerBtn onClick={onRemove}><Trash2 size={10} /> Remove</DangerBtn>}
-        </div>
-      </div>
-      <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Task Title" required><input value={task.title} onChange={e => onUpdate('title', e.target.value)} placeholder="e.g. Design Homepage" className={inputCls} style={inputStyle} /></Field>
-        <Field label="Required Role"><input value={task.required_role} onChange={e => onUpdate('required_role', e.target.value)} placeholder="e.g. frontend developer" className={inputCls} style={inputStyle} /></Field>
-        <div className="sm:col-span-2"><Field label="Task Description"><textarea value={task.description} onChange={e => onUpdate('description', e.target.value)} rows={2} placeholder="Describe what this task involves..." className={inputCls} style={inputStyle} /></Field></div>
-        <Field label="Priority">
-          <select value={task.priority} onChange={e => onUpdate('priority', e.target.value)} className={inputCls} style={inputStyle}>
-            {TASK_PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
-          </select>
-        </Field>
-        <Field label="Tentative Date" required><input type="date" value={task.due_date} onChange={e => onUpdate('due_date', e.target.value)} className={inputCls} style={inputStyle} /></Field>
-        <Field label="Estimated Hours"><input type="number" min="0" value={task.estimated_hours} onChange={e => onUpdate('estimated_hours', e.target.value)} placeholder="e.g. 8" className={inputCls} style={inputStyle} /></Field>
-        <Field label="Admin Permission Required">
-          <div className="flex items-center gap-3 h-[42px] px-3.5 rounded-lg cursor-pointer bg-white border border-gray-200">
-            <input type="checkbox" id={`perm-${aIdx}-${tIdx}`} checked={task.requires_permission} onChange={e => onUpdate('requires_permission', e.target.checked)} className="w-4 h-4 accent-blue-500 flex-shrink-0 cursor-pointer" />
-            <label htmlFor={`perm-${aIdx}-${tIdx}`} className="text-xs text-gray-500 cursor-pointer select-none">Requires admin approval to start</label>
-          </div>
-        </Field>
-        {task.requires_permission && (
-          <div className="sm:col-span-2"><Field label="Permission Details"><input value={task.permission_description} onChange={e => onUpdate('permission_description', e.target.value)} placeholder="Describe what access or approval is needed..." className={inputCls} style={inputStyle} /></Field></div>
-        )}
-        {employees.length > 0 && (
-          <div className="sm:col-span-2">
-            <Field label="Assign Employee">
-              <select value={task.assignee_id} onChange={e => onUpdate('assignee_id', e.target.value)} className={inputCls} style={inputStyle}>
-                <option value="">— Unassigned —</option>
-                {pool.length > 0 && <optgroup label={roleMatches.length > 0 ? '✓ Role Match' : '✓ Department Match'}>{pool.map(e => <option key={e._id} value={e._id}>{e.name} · {e.designation}</option>)}</optgroup>}
-                {employees.filter(e => !pool.find(p => p._id === e._id)).map(e => <option key={e._id} value={e._id}>{e.name} · {e.designation} ({e.department})</option>)}
-              </select>
-              {mismatch && <p className="text-[10px] text-amber-500 mt-1 flex items-center gap-1"><AlertCircle size={9} /> Designation doesn't match required role</p>}
-            </Field>
-          </div>
-        )}
-      </div>
-      {showSubs && (
-        <div className="px-4 pb-4 space-y-3 border-t border-indigo-100">
-          <div className="flex items-center justify-between pt-3">
-            <p className="text-xs font-semibold text-indigo-600 uppercase tracking-wider flex items-center gap-1.5"><ListTree size={12} /> Sub-Tasks ({subCount})</p>
-            <button type="button" onClick={onAddSubTask} className="text-xs px-3 py-1.5 rounded-lg font-medium" style={{ backgroundColor: 'rgba(99,102,241,0.10)', border: '1px solid rgba(99,102,241,0.25)', color: '#6366f1' }}>+ Add Sub-Task</button>
-          </div>
-          {subCount === 0 ? <p className="text-xs text-gray-400 italic text-center py-3">No sub-tasks yet.</p> : (
-            <div className="space-y-2">
-              {(task.subTasks || []).map((sub, si) => (
-                <SubTaskCard key={sub.id} sub={sub} subIdx={si} total={subCount} employees={employees}
-                  onRemove={() => onRemoveSubTask(si)} onUpdate={(f, v) => onUpdateSubTask(si, f, v)} />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ─── Assignment Card ──────────────────────────────────────────────────────────
-function AssignmentCard({ asgn, aIdx, total, onUpdate, onRemove, onAddTask, onRemoveTask, onUpdateTask, onAddSubTask, onRemoveSubTask, onUpdateSubTask, employees = [] }) {
-  const [collapsed, setCollapsed] = useState(false)
-  const deptEmployees = asgn.department ? employees.filter(e => matchScore(e.department, asgn.department) > 0) : []
-  const assigned = employees.find(e => e._id === asgn.assignee_id)
-
-  return (
-    <SectionCard>
-      <div className="flex items-center justify-between px-5 py-3.5 cursor-pointer select-none" style={{ borderBottom: collapsed ? 'none' : `1px solid ${T.cardBorder}` }} onClick={() => setCollapsed(c => !c)}>
-        <div className="flex items-center gap-3">
-          <div className="w-7 h-7 rounded-md flex items-center justify-center text-xs font-bold text-blue-600" style={{ backgroundColor: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)' }}>{aIdx + 1}</div>
-          <div>
-            <p className="text-sm font-semibold text-gray-900">{asgn.title || <span className="text-gray-400 font-normal italic">Untitled Assignment</span>}</p>
-            <p className="text-xs text-gray-400 mt-0.5">{asgn.tasks.length} task{asgn.tasks.length !== 1 ? 's' : ''}{asgn.department ? ` · ${asgn.department}` : ''}{assigned ? ` · 👤 ${assigned.name}` : ''}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
-          {total > 1 && <DangerBtn onClick={onRemove}><Trash2 size={11} /> Remove</DangerBtn>}
-          <button onClick={() => setCollapsed(c => !c)} className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 transition-colors border border-gray-200 bg-gray-50">{collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</button>
-        </div>
-      </div>
-      {!collapsed && (
-        <div className="p-5 space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Assignment Title" required><input value={asgn.title} onChange={e => onUpdate('title', e.target.value)} placeholder="e.g. Frontend Development Phase" className={inputCls} style={inputStyle} /></Field>
-            <Field label="Department" required><input value={asgn.department} onChange={e => onUpdate('department', e.target.value)} placeholder="e.g. Web Development" className={inputCls} style={inputStyle} /></Field>
-            <div className="sm:col-span-2"><Field label="Description"><textarea value={asgn.description} onChange={e => onUpdate('description', e.target.value)} rows={2} placeholder="Brief description of this assignment's scope..." className={inputCls} style={inputStyle} /></Field></div>
-            <Field label="Start Date" required><input type="date" value={asgn.start_date} onChange={e => onUpdate('start_date', e.target.value)} className={inputCls} style={inputStyle} /></Field>
-            <Field label="End Date" required><input type="date" value={asgn.end_date} onChange={e => onUpdate('end_date', e.target.value)} className={inputCls} style={inputStyle} /></Field>
-            {employees.length > 0 && (
-              <div className="sm:col-span-2">
-                <Field label="Lead Employee" hint="Primary person responsible for this assignment">
-                  <select value={asgn.assignee_id} onChange={e => onUpdate('assignee_id', e.target.value)} className={inputCls} style={inputStyle}>
-                    <option value="">— Unassigned —</option>
-                    {deptEmployees.length > 0 && <optgroup label="✓ Dept Match">{deptEmployees.map(e => <option key={e._id} value={e._id}>{e.name} · {e.designation}</option>)}</optgroup>}
-                    {employees.filter(e => !deptEmployees.find(d => d._id === e._id)).map(e => <option key={e._id} value={e._id}>{e.name} · {e.designation} ({e.department})</option>)}
-                  </select>
-                </Field>
-              </div>
-            )}
-          </div>
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Tasks ({asgn.tasks.length})</p>
-              <button type="button" onClick={onAddTask} className="text-xs px-3 py-1.5 rounded-lg font-medium" style={{ backgroundColor: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.2)', color: '#3b82f6' }}>+ Add Task</button>
-            </div>
-            <div className="space-y-3">
-              {asgn.tasks.map((task, tIdx) => (
-                <TaskCard key={task.id} task={task} tIdx={tIdx} aIdx={aIdx} total={asgn.tasks.length}
-                  employees={employees} deptEmployees={deptEmployees}
-                  onRemove={() => onRemoveTask(tIdx)} onUpdate={(f, v) => onUpdateTask(tIdx, f, v)}
-                  onAddSubTask={() => onAddSubTask(tIdx)} onRemoveSubTask={si => onRemoveSubTask(tIdx, si)}
-                  onUpdateSubTask={(si, f, v) => onUpdateSubTask(tIdx, si, f, v)} />
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-    </SectionCard>
-  )
-}
+// SUBTASKS (disabled for now) — remove the // to bring them back
+// const emptySubTask = () => ({
+//   id: uid(), title: '', description: '', priority: 'medium',
+//   due_date: '', estimated_hours: '', required_role: '', assignee_id: '',
+// })
+// function SubTaskCard({ sub, subIdx, total, onRemove, onUpdate, employees = [] }) {
+//   const roleMatches = sub.required_role ? employees.filter(e => roleFamilyMatch(e.designation, sub.required_role)) : []
+//   return (
+//     <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-3 space-y-2">
+//       <div className="flex items-center justify-between">
+//         <span className="text-xs font-semibold text-indigo-500 uppercase tracking-wider">Sub-Task {subIdx + 1}</span>
+//         {total > 0 && <DangerBtn onClick={onRemove}><X size={10} /> Remove</DangerBtn>}
+//       </div>
+//       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+//         <Field label="Sub-Task Title" required><input value={sub.title} onChange={e => onUpdate('title', e.target.value)} placeholder="e.g. Write copy" className={inputCls} style={inputStyle} /></Field>
+//         <Field label="Required Role"><input value={sub.required_role} onChange={e => onUpdate('required_role', e.target.value)} placeholder="e.g. copywriter" className={inputCls} style={inputStyle} /></Field>
+//         <Field label="Priority">
+//           <select value={sub.priority} onChange={e => onUpdate('priority', e.target.value)} className={inputCls} style={inputStyle}>
+//             {TASK_PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
+//           </select>
+//         </Field>
+//         <Field label="Tentative Date"><input type="date" value={sub.due_date} onChange={e => onUpdate('due_date', e.target.value)} className={inputCls} style={inputStyle} /></Field>
+//         <div className="sm:col-span-2">
+//           <Field label="Assign Employee">
+//             <select value={sub.assignee_id} onChange={e => onUpdate('assignee_id', e.target.value)} className={inputCls} style={inputStyle}>
+//               <option value="">— Unassigned —</option>
+//               {roleMatches.length > 0 && <optgroup label="✓ Role Match">{roleMatches.map(e => <option key={e._id} value={e._id}>{e.name} · {e.designation}</option>)}</optgroup>}
+//               {employees.filter(e => !roleMatches.find(r => r._id === e._id)).map(e => <option key={e._id} value={e._id}>{e.name} · {e.designation} ({e.department})</option>)}
+//             </select>
+//           </Field>
+//         </div>
+//       </div>
+//     </div>
+//   )
+// }
 
 // ─── Team Member Picker ────────────────────────────────────────────────────────
 // Lets the admin choose the actual pool of employees eligible for this
@@ -858,7 +707,7 @@ function TemplateAutoGeneratePanel({ selectedTypes, onApplyTasks, assignments, p
             assignee_id:     t.assignee_id || '',
             priority:        (t.priority || 'medium').toLowerCase(),
             estimated_hours: t.estimated_hours || '',
-            subtasks:        (t.subTasks || []).map(s => ({ title: s.title })),
+            // subtasks:     (t.subTasks || []).map(s => ({ title: s.title })),   // SUBTASKS (disabled for now)
             phase:           tpl.data?.name || 'Template',
           }))
           setPlan(tasks); setApplied(false); setShowAutoAssign(false)
@@ -897,9 +746,17 @@ function TemplateAutoGeneratePanel({ selectedTypes, onApplyTasks, assignments, p
       required_role: t.required_role || t.designation || '',
       // Pre-assigned employee from the template (empty for AI-generated plans).
       assignee_id: t.assignee_id || '',
-      subTasks: (t.subtasks || []).map(st => ({ ...emptySubTask(), title: st.title || st.name || '' })),
+      // subTasks: (t.subtasks || []).map(st => ({ ...emptySubTask(), title: st.title || st.name || '' })),   // SUBTASKS (disabled for now)
     }))
-    onApplyTasks(wizardTasks); setApplied(true)
+    // One assignment per phase, each with its own tasks
+    const groups = []
+    plan.forEach((t, i) => {
+      const title = t.phase || 'Project tasks'
+      let group = groups.find(g => g.title === title)
+      if (!group) groups.push(group = { ...emptyAssignment(), title, tasks: [] })
+      group.tasks.push(wizardTasks[i])
+    })
+    onApplyTasks(groups); setApplied(true)
     toast.success(`${wizardTasks.length} tasks applied from template`)
   }
 
@@ -951,7 +808,7 @@ function TemplateAutoGeneratePanel({ selectedTypes, onApplyTasks, assignments, p
               </div>
               <div>
                 <p className="text-sm font-semibold text-gray-900">Auto-Assign Generated Tasks</p>
-                <p className="text-xs text-gray-400 mt-0.5">Match employees to the generated tasks & sub-tasks by role, department & availability</p>
+                <p className="text-xs text-gray-400 mt-0.5">Match employees to the generated tasks by role, department & availability</p>
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
@@ -1047,7 +904,7 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
       tasks: asgn.tasks.map((task, ti) => ({
         ...task,
         assignee_id: resolve(ai, ti)?._id || '',
-        subTasks: (task.subTasks || []).map((sub, si) => ({ ...sub, assignee_id: resolve(ai, ti, si)?._id || '' })),
+        // subTasks: (task.subTasks || []).map((sub, si) => ({ ...sub, assignee_id: resolve(ai, ti, si)?._id || '' })),
       })),
     }))
     onApply(updated); setApplied(true)
@@ -1213,6 +1070,7 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
                           </div>
                         </div>
 
+                        {/* SUBTASKS (disabled for now)
                         {(tr.subResults || []).map((sr, si) => {
                           const subKey = `${ai}-${ti}-${si}`
                           const subEmp = resolve(ai, ti, si)
@@ -1231,6 +1089,7 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
                             </div>
                           )
                         })}
+                        */}
                       </div>
                     )
                   })}
@@ -1280,9 +1139,7 @@ function SmartAutoAssignPanel({ assignments, projectStart, projectEnd, onApply, 
 // ─── Step 3: Team & Tasks ─────────────────────────────────────────────────────
 function TeamAndTasksStep({
   assignMode, setAssignMode,
-  assignments, addAssignment, removeAssignment, updateAssignment,
-  addTask, removeTask, updateTask,
-  addSubTask, removeSubTask, updateSubTask,
+  assignments, setAssignments,
   selectedProjectTypes, onApplyTemplateTasks, onApplyAutoAssign,
   projectStart, projectEnd, employees: allEmployees = [],
   selectedTeamIds, setSelectedTeamIds,
@@ -1306,7 +1163,7 @@ function TeamAndTasksStep({
       if (a.assignee_id) keep.add(a.assignee_id)
       a.tasks.forEach(t => {
         if (t.assignee_id) keep.add(t.assignee_id)
-        ;(t.subTasks || []).forEach(s => { if (s.assignee_id) keep.add(s.assignee_id) })
+        // ;(t.subTasks || []).forEach(s => { if (s.assignee_id) keep.add(s.assignee_id) })
       })
     })
     const relevantIds = new Set(relevant.map(e => e._id))
@@ -1371,40 +1228,13 @@ function TeamAndTasksStep({
         onTeamChange={setSelectedTeamIds}
       />}
 
-      {assignMode === 'manual' && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-gray-900">Assignments & Tasks</h2>
-              <p className="text-xs text-gray-400 mt-0.5">{assignments.length} assignment{assignments.length !== 1 ? 's' : ''} · {assignments.reduce((n, a) => n + a.tasks.length, 0)} tasks total</p>
-            </div>
-            <PrimaryBtn onClick={addAssignment}><Plus size={13} /> Add Assignment</PrimaryBtn>
-          </div>
-          {assignments.map((asgn, aIdx) => (
-            <AssignmentCard key={asgn.id} asgn={asgn} aIdx={aIdx} total={assignments.length} employees={employees}
-              onUpdate={(f, v) => updateAssignment(aIdx, f, v)} onRemove={() => removeAssignment(aIdx)}
-              onAddTask={() => addTask(aIdx)} onRemoveTask={tIdx => removeTask(aIdx, tIdx)} onUpdateTask={(tIdx, f, v) => updateTask(aIdx, tIdx, f, v)}
-              onAddSubTask={tIdx => addSubTask(aIdx, tIdx)} onRemoveSubTask={(tIdx, si) => removeSubTask(aIdx, tIdx, si)} onUpdateSubTask={(tIdx, si, f, v) => updateSubTask(aIdx, tIdx, si, f, v)} />
-          ))}
-        </div>
-      )}
-
-      {assignMode === 'auto_template' && assignments.some(a => a.tasks.some(t => t.title)) && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-gray-900">Generated Assignments & Tasks</h2>
-              <p className="text-xs text-gray-400 mt-0.5">{assignments.length} assignment{assignments.length !== 1 ? 's' : ''} · {assignments.reduce((n, a) => n + a.tasks.length, 0)} tasks total — review or edit before submitting</p>
-            </div>
-            <PrimaryBtn onClick={addAssignment}><Plus size={13} /> Add Assignment</PrimaryBtn>
-          </div>
-          {assignments.map((asgn, aIdx) => (
-            <AssignmentCard key={asgn.id} asgn={asgn} aIdx={aIdx} total={assignments.length} employees={employees}
-              onUpdate={(f, v) => updateAssignment(aIdx, f, v)} onRemove={() => removeAssignment(aIdx)}
-              onAddTask={() => addTask(aIdx)} onRemoveTask={tIdx => removeTask(aIdx, tIdx)} onUpdateTask={(tIdx, f, v) => updateTask(aIdx, tIdx, f, v)}
-              onAddSubTask={tIdx => addSubTask(aIdx, tIdx)} onRemoveSubTask={(tIdx, si) => removeSubTask(aIdx, tIdx, si)} onUpdateSubTask={(tIdx, si, f, v) => updateSubTask(aIdx, tIdx, si, f, v)} />
-          ))}
-        </div>
+      {(assignMode === 'manual' || assignments.some(a => !isBlankAssignment(a))) && (
+        <AssignmentsEditor
+          title={assignMode === 'manual' ? 'Assignments & Tasks' : 'Generated Assignments & Tasks'}
+          assignments={assignments} onChange={setAssignments} people={employees}
+          project={{ start_date: projectStart, end_date: projectEnd }} matchesRole={roleFamilyMatch}
+          noLead="Automatic"
+        />
       )}
     </div>
   )
@@ -1413,8 +1243,9 @@ function TeamAndTasksStep({
 // ─── Step 4: Review ───────────────────────────────────────────────────────────
 function ReviewStep({ project, clientId, clients, assignments, assignMode, docFile, employees }) {
   const totalTasks    = assignments.reduce((n, a) => n + a.tasks.length, 0)
-  const totalSubs     = assignments.reduce((n, a) => n + a.tasks.reduce((m, t) => m + (t.subTasks?.length || 0), 0), 0)
-  const assignedCount = assignments.reduce((n, a) => n + a.tasks.filter(t => t.assignee_id).length, 0)
+  // SUBTASKS (disabled for now) — remove the // to bring them back
+  // const totalSubs     = assignments.reduce((n, a) => n + a.tasks.reduce((m, t) => m + (t.subTasks?.length || 0), 0), 0)
+  const assignedCount = assignments.reduce((n, a) => n + a.tasks.filter(t => t.assignee_id || a.assignee_id).length, 0)
   const client        = clients.find(c => c._id === clientId)
   const typesLabel    = PROJECT_TYPES.filter(t => project.project_types?.includes(t.value)).map(t => t.label).join(', ') || '—'
 
@@ -1459,7 +1290,7 @@ function ReviewStep({ project, clientId, clients, assignments, assignMode, docFi
 
       {(assignMode === 'manual' || assignMode === 'auto_template') && (
         <SectionCard>
-          <SectionHeader icon={Users} title="Team & Tasks" subtitle={`${assignments.length} assignments · ${totalTasks} tasks (${assignedCount} assigned) · ${totalSubs} sub-tasks`} />
+          <SectionHeader icon={Users} title="Team & Tasks" subtitle={`${assignments.length} assignments · ${totalTasks} tasks (${assignedCount} assigned)`} />
           <div className="divide-y divide-gray-100">
             {assignments.map((a, i) => {
               const lead = a.assignee_id ? employees.find(e => e._id === a.assignee_id) : null
@@ -1472,7 +1303,7 @@ function ReviewStep({ project, clientId, clients, assignments, assignMode, docFi
                   <p className="text-xs text-gray-400 mb-2">{a.department} · {a.tasks.length} task{a.tasks.length !== 1 ? 's' : ''}</p>
                   <div className="space-y-1">
                     {a.tasks.map(t => {
-                      const emp = t.assignee_id ? employees.find(e => e._id === t.assignee_id) : null
+                      const emp = employees.find(e => e._id === (t.assignee_id || a.assignee_id))
                       return (
                         <div key={t.id} className="flex items-center gap-2 text-xs text-gray-500">
                           <span className="w-1.5 h-1.5 rounded-full bg-gray-300 flex-shrink-0" />
@@ -1595,45 +1426,8 @@ export default function AdminProjects() {
   }
 
   const updateProject    = (f, v) => setProject(p => ({ ...p, [f]: v }))
-  const updateAssignment = (idx, f, v) => setAssignments(prev => prev.map((a, i) => i === idx ? { ...a, [f]: v } : a))
-  const addAssignment    = () => setAssignments(prev => [...prev, emptyAssignment()])
-  const removeAssignment = idx => setAssignments(prev => prev.filter((_, i) => i !== idx))
-  const addTask          = aIdx => setAssignments(prev => prev.map((a, i) => i === aIdx ? { ...a, tasks: [...a.tasks, emptyTask()] } : a))
-  const removeTask       = (aIdx, tIdx) => setAssignments(prev => prev.map((a, i) => i === aIdx ? { ...a, tasks: a.tasks.filter((_, ti) => ti !== tIdx) } : a))
-  const updateTask       = (aIdx, tIdx, f, v) => setAssignments(prev => prev.map((a, i) => i === aIdx ? { ...a, tasks: a.tasks.map((t, ti) => ti === tIdx ? { ...t, [f]: v } : t) } : a))
-  const addSubTask       = (aIdx, tIdx) => setAssignments(prev => prev.map((a, i) => i === aIdx ? { ...a, tasks: a.tasks.map((t, ti) => ti === tIdx ? { ...t, subTasks: [...(t.subTasks || []), emptySubTask()] } : t) } : a))
-  const removeSubTask    = (aIdx, tIdx, si) => setAssignments(prev => prev.map((a, i) => i === aIdx ? { ...a, tasks: a.tasks.map((t, ti) => ti === tIdx ? { ...t, subTasks: (t.subTasks || []).filter((_, sIdx) => sIdx !== si) } : t) } : a))
-
-  const updateSubTask = (aIdx, tIdx, si, f, v) =>
-    setAssignments(prev =>
-      prev.map((a, i) =>
-        i === aIdx
-          ? {
-              ...a,
-              tasks: a.tasks.map((t, ti) =>
-                ti === tIdx
-                  ? {
-                      ...t,
-                      subTasks: (t.subTasks || []).map((subItem, sIdx) =>
-                        sIdx === si ? { ...subItem, [f]: v } : subItem
-                      ),
-                    }
-                  : t
-              ),
-            }
-          : a
-      )
-    )
-
-  const handleApplyTemplateTasks = (wizardTasks) => {
-    setAssignments(prev => {
-      const first = prev[0]
-      const hasReal = first.tasks.some(t => t.title)
-      return prev.map((a, i) =>
-        i === 0 ? { ...a, tasks: hasReal ? [...first.tasks, ...wizardTasks] : wizardTasks } : a
-      )
-    })
-  }
+  const handleApplyTemplateTasks = (groups) =>
+    setAssignments(prev => [...prev.filter(a => !isBlankAssignment(a)), ...groups])
 
   const handleApplyAutoAssign = (updated) => setAssignments(updated)
 
@@ -1648,18 +1442,7 @@ export default function AdminProjects() {
       if (new Date(project.end_date) <= new Date(project.start_date)) return 'End date must be after start date.'
     }
     if (step === 2 && !clientId) return 'Please select a client before continuing.'
-    if (step === 3 && assignMode === 'manual') {
-      for (const [ai, a] of assignments.entries()) {
-        if (!a.title)      return `Assignment ${ai + 1}: title is required.`
-        if (!a.department) return `Assignment ${ai + 1}: department is required.`
-        if (!a.start_date) return `Assignment ${ai + 1}: start date is required.`
-        if (!a.end_date)   return `Assignment ${ai + 1}: end date is required.`
-        for (const [ti, t] of a.tasks.entries()) {
-          if (!t.title)    return `Assignment ${ai + 1}, Task ${ti + 1}: title is required.`
-          if (!t.due_date) return `Assignment ${ai + 1}, Task ${ti + 1}: tentative date is required.`
-        }
-      }
-    }
+    if (step === 3 && assignMode === 'manual') return checkAssignments(assignments, project)
     return null
   }
 
@@ -1682,64 +1465,9 @@ export default function AdminProjects() {
       const { project_types = [], ...rest } = project
       const isAutoTemplate = assignMode === 'auto_template'
 
-      const validAssignments = assignments.filter(a => a.tasks.some(t => t.title))
-
-      const assignmentsPayload = validAssignments.map(({ id, tasks, assignee_id: leadId, ...a }) => {
-        // Collect everyone chosen (assignment lead + task owners + sub-task owners)
-        // into members[] so the backend enrolls them as project/assignment members.
-        const memberSet = new Set()
-        if (leadId) memberSet.add(leadId)
-
-        const builtTasks = tasks
-          .filter(t => t.title)
-          .map(({ id: _tid, subTasks, assignee_id: taskOwner, ...t }) => {
-            // A task is assigned to: its own picked person, otherwise the
-            // assignment-level lead. This way assigning the group to someone
-            // gives them every task under it (so it shows in their panel).
-            const taskAssignee = taskOwner || leadId || null
-            if (taskAssignee) memberSet.add(taskAssignee)
-
-            const builtSubs = (subTasks || [])
-              .filter(stItem => stItem.title)
-              .map(({ id: _sid, assignee_id: subOwner, ...stItem }) => {
-                // Sub-task → its own picked person, else inherit the task's owner.
-                const subAssignee = subOwner || taskAssignee || null
-                if (subAssignee) memberSet.add(subAssignee)
-                return {
-                  ...stItem,
-                  // Backend schema key is `assigned_to` (NOT `assignee_id`)
-                  assigned_to: subAssignee,
-                  due_date: stItem.due_date || t.due_date || a.end_date || project.end_date,
-                  estimated_hours: stItem.estimated_hours !== '' && stItem.estimated_hours != null
-                    ? Number(stItem.estimated_hours)
-                    : null,
-                }
-              })
-
-            return {
-              ...t,
-              // Backend schema key is `assigned_to` (NOT `assignee_id`)
-              assigned_to: taskAssignee,
-              due_date: t.due_date || a.end_date || project.end_date,
-              estimated_hours: t.estimated_hours !== '' && t.estimated_hours != null
-                ? Number(t.estimated_hours)
-                : null,
-              // Backend schema key is `subtasks` (lowercase, NOT `subTasks`)
-              subtasks: builtSubs,
-            }
-          })
-
-        return {
-          title:      a.title      || project.title,
-          department: a.department || 'General',
-          description: a.description || '',
-          start_date: a.start_date || project.start_date,
-          end_date:   a.end_date   || project.end_date,
-          estimated_hours: a.estimated_hours || '',
-          members: Array.from(memberSet),
-          tasks: builtTasks,
-        }
-      })
+      const assignmentsPayload = assignments
+        .filter(a => a.tasks.some(t => t.title.trim()) || (!isAutoTemplate && !isBlankAssignment(a)))
+        .map(a => toAssignmentPayload(a, project))
 
       const payload = {
         project: {
@@ -1786,9 +1514,7 @@ export default function AdminProjects() {
       case 3: return (
         <TeamAndTasksStep
           assignMode={assignMode} setAssignMode={setAssignMode}
-          assignments={assignments} addAssignment={addAssignment} removeAssignment={removeAssignment} updateAssignment={updateAssignment}
-          addTask={addTask} removeTask={removeTask} updateTask={updateTask}
-          addSubTask={addSubTask} removeSubTask={removeSubTask} updateSubTask={updateSubTask}
+          assignments={assignments} setAssignments={setAssignments}
           selectedProjectTypes={project.project_types}
           onApplyTemplateTasks={handleApplyTemplateTasks}
           onApplyAutoAssign={handleApplyAutoAssign}

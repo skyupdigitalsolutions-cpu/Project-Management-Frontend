@@ -110,7 +110,7 @@ export default function ExcelTaskTable({ projectId, tasks: externalTasks, onTask
     const q = search.toLowerCase()
     return (
       t.title?.toLowerCase().includes(q) ||
-      t.subtask?.toLowerCase().includes(q) ||
+      // t.subtask?.toLowerCase().includes(q) ||   // SUBTASKS (disabled for now)
       t.assigned_to?.name?.toLowerCase().includes(q) ||
       t.module_name?.toLowerCase().includes(q)
     )
@@ -200,7 +200,7 @@ export default function ExcelTaskTable({ projectId, tasks: externalTasks, onTask
           <table className="min-w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
-                {['Task / Subtask','Module','Role & Dept','Priority','Status','Time','Assigned To','Tentative Date',''].map(h => (
+                {['Task','Module','Role & Dept','Priority','Status','Time','Assigned To','Tentative Date',''].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">
                     {h}
                   </th>
@@ -226,9 +226,11 @@ export default function ExcelTaskTable({ projectId, tasks: externalTasks, onTask
                       ) : (
                         <div>
                           <p className="font-medium text-gray-800 truncate">{task.title}</p>
+                          {/* SUBTASKS (disabled for now)
                           {task.subtask && (
                             <p className="text-xs text-neutral mt-0.5 truncate">↳ {task.subtask}</p>
                           )}
+                          */}
                           {task.dependency_task_id && (
                             <p className="text-xs text-orange-500 mt-0.5 flex items-center gap-1">
                               <AlertTriangle size={10} /> Depends on: {task.dependency_task_id?.title || 'another task'}

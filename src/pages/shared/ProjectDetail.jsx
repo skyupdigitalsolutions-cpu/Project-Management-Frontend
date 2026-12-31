@@ -6,19 +6,14 @@ import { useLiveUpdates } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import ExcelUpload    from '../../components/excel/ExcelUpload'
-import ExcelTaskTable from '../../components/excel/ExcelTaskTable'
-import { TaskTime } from '../../components/common/TaskTime'
+import ProjectAssignments from '../../components/common/ProjectAssignments'
 import { projectPeople } from '../../utils/projectPeople'
 import {
-  ArrowLeft, Users, CheckSquare, Clock, Calendar, Building2,
-  ChevronDown, ChevronRight, Mail, Phone, Globe, DollarSign, Check,
-  FileText, Edit, Trash2, Upload, Download, Briefcase,
+  ArrowLeft, Users, Building2,
+  Mail, Phone, Globe, DollarSign, Check,
+  FileText, Edit, Upload, Download, Briefcase,
 } from 'lucide-react'
-import { StatusBadge, PriorityBadge, Spinner, EmptyState } from '../../components/common/UI'
-
-const PRIORITY_BAR = {
-  critical: 'bg-red-500', high: 'bg-orange-500', medium: 'bg-yellow-500', low: 'bg-emerald-500'
-}
+import { StatusBadge, PriorityBadge, Spinner } from '../../components/common/UI'
 
 export default function ProjectDetail() {
   const { id }   = useParams()
@@ -26,9 +21,8 @@ export default function ProjectDetail() {
   const { user } = useAuth()
 
   const [project,       setProject]       = useState(null)
-  const [assignments,   setAssignments]   = useState([])
+  const [counts,        setCounts]        = useState({ assignments: 0, tasks: 0 })
   const [loading,       setLoading]       = useState(true)
-  const [openPanels,    setOpenPanels]    = useState({})
   const [docUploading,  setDocUploading]  = useState(false)
   const [docDownloading,setDocDownloading]= useState(false)
   const [taskRefreshKey,setTaskRefreshKey]= useState(0)
@@ -40,14 +34,8 @@ export default function ProjectDetail() {
     const load = async () => {
       setLoading(true)
       try {
-        const [p, a] = await Promise.all([
-          api.get(`/projects/${id}`),
-          api.get(`/assignments?project_id=${id}`),
-        ])
+        const p = await api.get(`/projects/${id}`)
         setProject(p.data.data)
-        const aList = a.data.data ?? []
-        setAssignments(aList)
-        if (aList.length > 0) setOpenPanels({ [aList[0]._id]: true })
       } catch (e) {
         toast.error(e.response?.data?.message || 'Failed to load project')
         navigate(-1)
@@ -56,18 +44,12 @@ export default function ProjectDetail() {
     load()
   }, [id])
 
-  // Background refresh: keeps open panels and scroll position as they are
-  useLiveUpdates(['projects', 'tasks'], async () => {
-    const [p, a] = await Promise.all([
-      api.get(`/projects/${id}`),
-      api.get(`/assignments?project_id=${id}`),
-    ])
+  // Background refresh; the assignments section refreshes itself
+  useLiveUpdates(['projects'], async () => {
+    const p = await api.get(`/projects/${id}`)
     if (p.data.data?._id !== currentId.current) return   // moved to another project meanwhile
     setProject(p.data.data)
-    setAssignments(a.data.data ?? [])
   })
-
-  const togglePanel = (aid) => setOpenPanels(p => ({ ...p, [aid]: !p[aid] }))
 
   const handleDocUpload = async (e) => {
     const file = e.target.files?.[0]
@@ -118,7 +100,6 @@ export default function ProjectDetail() {
   const hasClient = client || legacyCi.clientName || legacyCi.companyName || legacyCi.name || legacyCi.email
 
   const role = user?.role ?? ''
-  const totalTasks = assignments.reduce((s, a) => s + (a.task_count ?? 0), 0)
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 animate-fade-in">
@@ -180,14 +161,20 @@ export default function ProjectDetail() {
           </div>
           <div>
             <p className="text-xs text-neutral uppercase tracking-wider font-semibold mb-1">Assignments</p>
-            <p className="text-2xl font-bold text-gray-800">{assignments.length}</p>
+            <p className="text-2xl font-bold text-gray-800">{counts.assignments}</p>
           </div>
           <div>
-            <p className="text-xs text-neutral uppercase tracking-wider font-semibold mb-1">Total Tasks</p>
-            <p className="text-2xl font-bold text-gray-800">{totalTasks}</p>
+            <p className="text-xs text-neutral uppercase tracking-wider font-semibold mb-1">Tasks</p>
+            <p className="text-2xl font-bold text-gray-800">{counts.tasks}</p>
           </div>
         </div>
       </div>
+
+      {/* ── Project → Assignments → Tasks ── */}
+      <ProjectAssignments
+        key={project._id} project={project} canEdit={role === 'admin' || role === 'manager'}
+        reloadKey={taskRefreshKey} onCount={setCounts}
+      />
 
       {/* ── Reference Document (admin / manager only) ── */}
       {(role === 'admin' || role === 'manager') && (
@@ -256,15 +243,9 @@ export default function ProjectDetail() {
         </div>
       )}
 
-      {/* Excel upload / task table */}
+      {/* Excel upload — imported tasks appear under "Excel import" above */}
       {(role === 'admin' || role === 'manager') && (
-        <>
-          <ExcelUpload projectId={id} projectName={project.title} onImported={() => setTaskRefreshKey(k => k + 1)} />
-          <div className="card">
-            <h3 className="text-sm font-bold text-gray-800 mb-4">Project Tasks</h3>
-            <ExcelTaskTable key={taskRefreshKey} projectId={id} />
-          </div>
-        </>
+        <ExcelUpload projectId={id} projectName={project.title} onImported={() => setTaskRefreshKey(k => k + 1)} />
       )}
 
       {/* ── Client info ─────────────────────────────────────────────────────── */}
@@ -328,159 +309,6 @@ export default function ProjectDetail() {
           )}
         </div>
       )}
-
-      {/* ── Assignments ──────────────────────────────────────────────────────── */}
-      <div>
-        <h2 className="text-base font-bold text-gray-800 mb-3 flex items-center gap-2">
-          Department Assignments
-          <span className="text-xs text-neutral font-normal bg-gray-50 px-2 py-0.5 rounded-full">
-            {assignments.length}
-          </span>
-        </h2>
-
-        {assignments.length === 0 ? (
-          <EmptyState icon={CheckSquare} title="No assignments"
-            description="No department assignments were created for this project." />
-        ) : (
-          <div className="space-y-3">
-            {assignments.map((a, idx) => {
-              const isOpen = !!openPanels[a._id]
-              return (
-                <div key={a._id} className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
-                  <button onClick={() => togglePanel(a._id)}
-                    className="w-full flex items-center justify-between px-5 py-4 hover:bg-white/[0.02] transition-colors">
-                    <div className="flex items-center gap-4 flex-1 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-purple-50 border border-primary/30 flex items-center justify-center text-primary text-sm font-bold flex-shrink-0">
-                        {idx + 1}
-                      </div>
-                      <div className="text-left flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-semibold text-gray-800 text-sm">{a.title}</p>
-                          <span className="text-xs bg-gray-50 text-neutral px-2 py-0.5 rounded-full">{a.department}</span>
-                          <StatusBadge status={a.status} />
-                        </div>
-                        <div className="flex items-center gap-4 mt-0.5 text-xs text-neutral">
-                          <span className="font-mono">
-                            {a.start_date ? format(new Date(a.start_date), 'MMM d') : '—'}
-                            {' → '}
-                            {a.end_date ? format(new Date(a.end_date), 'MMM d, yyyy') : '—'}
-                          </span>
-                          <span>{a.members?.length ?? 0} member{(a.members?.length ?? 0) !== 1 ? 's' : ''}</span>
-                          <span>{a.task_count ?? 0} task{(a.task_count ?? 0) !== 1 ? 's' : ''}</span>
-                          {a.estimated_hours && <span>{a.estimated_hours}h estimated</span>}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronDown size={16} className={`text-neutral transition-transform flex-shrink-0 ml-2 ${isOpen ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  {isOpen && (
-                    <div className="border-t border-gray-100">
-                      <AssignmentDetail assignmentId={a._id} />
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ─── Lazy-loaded assignment detail ────────────────────────────────────────────
-function AssignmentDetail({ assignmentId }) {
-  const [data,    setData]    = useState(null)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    api.get(`/assignments/${assignmentId}`)
-      .then(r => setData(r.data.data))
-      .catch(() => toast.error('Failed to load assignment details'))
-      .finally(() => setLoading(false))
-  }, [assignmentId])
-
-  useLiveUpdates(['tasks', 'projects'], async () => {
-    const r = await api.get(`/assignments/${assignmentId}`)
-    setData(r.data.data)
-  })
-
-  if (loading) return <div className="flex justify-center py-6"><Spinner /></div>
-  if (!data)   return null
-
-  const { members = [], tasks = [] } = data
-
-  return (
-    <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
-      {/* Members */}
-      <div>
-        <p className="text-xs font-semibold text-neutral uppercase tracking-wider mb-3 flex items-center gap-1.5">
-          <Users size={12} /> Team Members ({members.length})
-        </p>
-        {members.length === 0 ? (
-          <p className="text-neutral text-sm">No members assigned</p>
-        ) : (
-          <div className="space-y-2">
-            {members.map(m => (
-              <div key={m._id} className="flex items-center gap-3 px-3 py-2 bg-gray-100 rounded-xl">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-bold text-xs flex-shrink-0">
-                  {(m.user_id?.name ?? '?').charAt(0).toUpperCase()}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-800 truncate">{m.user_id?.name ?? '—'}</p>
-                  <p className="text-xs text-neutral">{m.user_id?.department}</p>
-                </div>
-                {m.allocated_hours && (
-                  <span className="text-xs text-neutral font-mono">{m.allocated_hours}h</span>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Tasks */}
-      <div>
-        <p className="text-xs font-semibold text-neutral uppercase tracking-wider mb-3 flex items-center gap-1.5">
-          <CheckSquare size={12} /> Tasks ({tasks.length})
-        </p>
-        {tasks.length === 0 ? (
-          <p className="text-neutral text-sm">No tasks created</p>
-        ) : (
-          <div className="space-y-2">
-            {tasks.map(t => {
-              const overdue = t.due_date && new Date(t.due_date) < new Date() && t.status !== 'completed'
-              return (
-                <div key={t._id} className="px-3 py-2.5 bg-gray-100 rounded-xl">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                      <div className={`w-1.5 h-6 rounded-full flex-shrink-0 ${PRIORITY_BAR[t.priority] ?? 'bg-slate-500'}`} />
-                      <p className="text-sm font-medium text-gray-800 truncate">{t.title}</p>
-                    </div>
-                    <StatusBadge status={t.status} />
-                  </div>
-                  <div className="flex items-center gap-3 mt-1.5 text-xs text-neutral ml-3.5">
-                    {t.assigned_to && (
-                      <span className="flex items-center gap-1">
-                        <Users size={10} /> {t.assigned_to.name}
-                      </span>
-                    )}
-                    {t.due_date && (
-                      <span className={`font-mono ${overdue ? 'text-red-400' : ''}`}>
-                        {format(new Date(t.due_date), 'MMM d, yyyy')}
-                        {overdue && ' ⚠'}
-                      </span>
-                    )}
-                    {t.estimated_hours && <span><Clock size={10} className="inline mr-0.5" />{t.estimated_hours}h</span>}
-                  </div>
-                  <TaskTime task={t} className="mt-1.5 ml-3.5" />
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
     </div>
   )
 }

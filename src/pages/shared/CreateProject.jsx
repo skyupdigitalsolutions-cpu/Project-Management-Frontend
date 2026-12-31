@@ -11,23 +11,17 @@ import { useAuth } from '../../context/AuthContext'
 import api from '../../api/axios'
 import toast from 'react-hot-toast'
 import {
-  ChevronRight, ChevronLeft, Check, Plus, Trash2,
-  Briefcase, Building2, LayoutList, Users, Eye,
+  ChevronRight, ChevronLeft, Check,   Briefcase, Building2, LayoutList, Eye,
   Clock, AlertCircle, X, Save,
   Zap, ChevronDown, ChevronUp, Loader2, CheckCircle2,
 } from 'lucide-react'
 import { FormField, Spinner } from '../../components/common/UI'
 import PeoplePicker from '../../components/common/PeoplePicker'
+import AssignmentsEditor from '../../components/common/AssignmentsEditor'
+import { emptyAssignment, isBlankAssignment, checkAssignments, toAssignmentPayload } from '../../utils/assignmentForm'
 import { projectPeople } from '../../utils/projectPeople'
-import { format } from 'date-fns'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const DEPARTMENTS = [
-  'SEO', 'Performance Marketing', 'Social Media Marketing', 'Content Marketing',
-  'Email Marketing', 'Web Design & Development', 'Graphic Design',
-  'Video & Creative Production', 'Analytics & Reporting',
-  'Business Development', 'Account Management', 'HR & Admin',
-]
 const PRIORITIES = ['low', 'medium', 'high', 'critical']
 const STATUSES   = ['planning', 'active', 'on-hold', 'completed', 'cancelled']
 
@@ -49,25 +43,11 @@ const PROJECT_TYPES = [
 const STEPS = [
   { id: 1, label: 'Project Info', icon: Briefcase },
   { id: 2, label: 'Client',       icon: Building2 },
-  { id: 3, label: 'Assignments',  icon: LayoutList },
-  { id: 4, label: 'Team & Tasks', icon: Users },
-  { id: 5, label: 'Review',       icon: Eye },
+  { id: 3, label: 'Assignments & Tasks', icon: LayoutList },
+  { id: 4, label: 'Review',       icon: Eye },
 ]
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-const tempId    = () => `tmp_${Date.now()}_${Math.random()}`
-const newAssign = () => ({
-  _tempId: tempId(), _id: null, _deleted: false,
-  department: '', title: '', description: '',
-  start_date: '', end_date: '', estimated_hours: '',
-  members: [], tasks: [],
-})
-const newTask = () => ({
-  _tempId: tempId(), _id: null, _deleted: false,
-  title: '', description: '', assigned_to: '',
-  priority: 'medium', status: 'todo', due_date: '', estimated_hours: '',
-})
-
 const initProject = {
   title: '', description: '', assignees: [],
   priority: 'medium', status: 'planning',
@@ -163,7 +143,7 @@ export default function CreateProject({ editMode = false }) {
   const [clientList,     setClientList]     = useState([])
   const [clientsLoading, setClientsLoading] = useState(true)
 
-  const [assignments, setAssignments] = useState([newAssign()])
+  const [assignments, setAssignments] = useState(editMode ? [] : [emptyAssignment()])
   const [managers,    setManagers]    = useState([])
   const [employees,   setEmployees]   = useState([])
   const [submitting,  setSubmitting]  = useState(false)
@@ -233,18 +213,9 @@ export default function CreateProject({ editMode = false }) {
     finally { setPlanLoading(false) }
   }
 
-  // Assignment helpers
-  const addAssign    = () => setAssignments(a => [...a, newAssign()])
-  const removeAssign = (tid) => setAssignments(a => a.map(x => x._tempId === tid ? { ...x, _deleted: true } : x))
-  const updateAssign = (tid, k, v) => setAssignments(a => a.map(x => x._tempId === tid ? { ...x, [k]: v } : x))
-  const addTask      = (aTid) => setAssignments(a => a.map(x => x._tempId === aTid ? { ...x, tasks: [...x.tasks, newTask()] } : x))
-  const removeTask   = (aTid, tTid) => setAssignments(a => a.map(x => x._tempId === aTid ? { ...x, tasks: x.tasks.map(t => t._tempId === tTid ? { ...t, _deleted: true } : t) } : x))
-  const updateTask   = (aTid, tTid, k, v) => setAssignments(a => a.map(x => x._tempId === aTid ? { ...x, tasks: x.tasks.map(t => t._tempId === tTid ? { ...t, [k]: v } : t) } : x))
-  const addMember    = (aTid) => setAssignments(a => a.map(x => x._tempId === aTid ? { ...x, members: [...x.members, ''] } : x))
-  const updateMember = (aTid, idx, val) => setAssignments(a => a.map(x => x._tempId === aTid ? { ...x, members: x.members.map((m, i) => i === idx ? val : m) } : x))
-  const removeMember = (aTid, idx) => setAssignments(a => a.map(x => x._tempId === aTid ? { ...x, members: x.members.filter((_, i) => i !== idx) } : x))
-
-  const activeAssigns = assignments.filter(a => !a._deleted)
+  // Rows left completely empty are ignored
+  const newAssignments = assignments.filter(a => !isBlankAssignment(a))
+  const people = [...employees, ...managers]
 
   // Validate before advancing
   function validateStep(s) {
@@ -257,6 +228,7 @@ export default function CreateProject({ editMode = false }) {
     if (s === 2) {
       if (!clientId) return 'Please select a client before continuing.'
     }
+    if (s === 3) return checkAssignments(newAssignments, projectData)
     return null
   }
 
@@ -302,33 +274,15 @@ export default function CreateProject({ editMode = false }) {
       const project = projectRes.data.data
 
       // Create assignments
-      for (const assign of activeAssigns) {
-        if (!assign.title) continue
-        const aRes = await api.post('/assignments', {
-          project_id:      project._id,
-          department:      assign.department,
-          title:           assign.title,
-          description:     assign.description,
-          start_date:      assign.start_date,
-          end_date:        assign.end_date,
-          estimated_hours: assign.estimated_hours,
-          members:         assign.members.filter(Boolean),
-        })
-        const aId = aRes.data.data?._id
-        for (const task of assign.tasks.filter(t => !t._deleted && t.title)) {
-          await api.post('/tasks', {
-            project_id:      project._id,
-            assignment_id:   aId,
-            title:           task.title,
-            description:     task.description,
-            assigned_to:     task.assigned_to || undefined,
-            priority:        task.priority,
-            status:          task.status,
-            due_date:        task.due_date || project.end_date,
-            estimated_hours: task.estimated_hours,
-          }).catch(() => {})
+      let failed = 0
+      for (const item of newAssignments) {
+        const { tasks, ...fields } = toAssignmentPayload(item, projectData)
+        const { data } = await api.post('/assignments', { ...fields, project_id: project._id })
+        for (const task of tasks) {
+          await api.post('/tasks', { ...task, project_id: project._id, assignment_id: data.data._id }).catch(() => { failed++ })
         }
       }
+      if (failed) toast.error(`${failed} task${failed === 1 ? '' : 's'} could not be saved. Please add ${failed === 1 ? 'it' : 'them'} again on the project page.`)
 
       toast.success(editMode ? 'Project updated!' : 'Project created!')
       navigate(`/${user.role}/projects`)
@@ -556,133 +510,23 @@ export default function CreateProject({ editMode = false }) {
           </div>
         )}
 
-        {/* ── Step 3: Assignments ──────────────────────────────────────────── */}
+        {/* ── Step 3: Assignments & Tasks ──────────────────────────────────── */}
         {step === 3 && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                <LayoutList size={18} /> Assignments
-              </h2>
-              <button className="btn-secondary text-sm" onClick={addAssign}>
-                <Plus size={14} /> Add Assignment
-              </button>
-            </div>
-
-            {activeAssigns.length === 0 ? (
-              <div className="text-center py-10 text-gray-400 border-2 border-dashed border-gray-200 rounded-xl">
-                <LayoutList size={32} className="mx-auto mb-2 opacity-40" />
-                <p className="text-sm">No assignments yet. Click "Add Assignment" to start.</p>
-              </div>
-            ) : (
-              activeAssigns.map(assign => (
-                <div key={assign._tempId} className="border border-gray-200 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <input className="input flex-1" placeholder="Assignment title"
-                      value={assign.title} onChange={e => updateAssign(assign._tempId, 'title', e.target.value)} />
-                    <button onClick={() => removeAssign(assign._tempId)}
-                      className="p-1.5 text-red-400 hover:bg-red-50 rounded-lg transition-colors flex-shrink-0">
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <select className="input" value={assign.department}
-                      onChange={e => updateAssign(assign._tempId, 'department', e.target.value)}>
-                      <option value="">Department</option>
-                      {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
-                    </select>
-                    <input className="input" type="number" placeholder="Est. hours"
-                      value={assign.estimated_hours}
-                      onChange={e => updateAssign(assign._tempId, 'estimated_hours', e.target.value)} />
-                    <input className="input" type="date" value={assign.start_date}
-                      onChange={e => updateAssign(assign._tempId, 'start_date', e.target.value)} />
-                    <input className="input" type="date" value={assign.end_date}
-                      onChange={e => updateAssign(assign._tempId, 'end_date', e.target.value)} />
-                  </div>
-                  <textarea className="input resize-none w-full" rows={2} placeholder="Description…"
-                    value={assign.description}
-                    onChange={e => updateAssign(assign._tempId, 'description', e.target.value)} />
-                </div>
-              ))
-            )}
-          </div>
-        )}
-
-        {/* ── Step 4: Team & Tasks ─────────────────────────────────────────── */}
-        {step === 4 && (
-          <div className="space-y-4">
-            <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-              <Users size={18} /> Team & Tasks
-            </h2>
-
-            {activeAssigns.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-8">
-                No assignments created. Go back to Step 3 to add assignments first.
+            {editMode && (
+              <p className="text-sm text-gray-600">
+                Add new assignments here if you need them. To change the existing assignments and tasks, open the project page.
               </p>
-            ) : (
-              activeAssigns.map(assign => (
-                <div key={assign._tempId} className="border border-gray-200 rounded-xl overflow-hidden">
-                  <div className="bg-gray-50 px-4 py-3 flex items-center justify-between">
-                    <h3 className="font-semibold text-gray-700 text-sm">{assign.title || 'Untitled Assignment'}</h3>
-                    <button className="btn-secondary text-xs" onClick={() => addTask(assign._tempId)}>
-                      <Plus size={12} /> Add Task
-                    </button>
-                  </div>
-
-                  {/* Members */}
-                  <div className="px-4 pt-3 pb-2">
-                    <p className="text-xs font-semibold text-gray-500 mb-2 uppercase tracking-wider">Team Members</p>
-                    <div className="flex flex-wrap gap-2">
-                      {assign.members.map((m, idx) => (
-                        <div key={idx} className="flex items-center gap-1">
-                          <select className="input text-xs py-1.5" value={m}
-                            onChange={e => updateMember(assign._tempId, idx, e.target.value)}>
-                            <option value="">Select employee</option>
-                            {employees.map(e => <option key={e._id} value={e._id}>{e.name}</option>)}
-                          </select>
-                          <button onClick={() => removeMember(assign._tempId, idx)}
-                            className="p-1 text-red-400 hover:bg-red-50 rounded transition-colors">
-                            <X size={12} />
-                          </button>
-                        </div>
-                      ))}
-                      <button onClick={() => addMember(assign._tempId)}
-                        className="text-xs text-primary hover:bg-primary/5 px-2 py-1.5 rounded-lg border border-primary/20 transition-colors">
-                        <Plus size={12} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Tasks */}
-                  {assign.tasks.filter(t => !t._deleted).map(task => (
-                    <div key={task._tempId} className="px-4 py-2.5 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-2 items-center">
-                      <input className="input text-sm sm:col-span-2 py-1.5" placeholder="Task title"
-                        value={task.title}
-                        onChange={e => updateTask(assign._tempId, task._tempId, 'title', e.target.value)} />
-                      <select className="input text-sm py-1.5" value={task.assigned_to}
-                        onChange={e => updateTask(assign._tempId, task._tempId, 'assigned_to', e.target.value)}>
-                        <option value="">Assign</option>
-                        {employees.map(e => <option key={e._id} value={e._id}>{e.name}</option>)}
-                      </select>
-                      <select className="input text-sm py-1.5" value={task.priority}
-                        onChange={e => updateTask(assign._tempId, task._tempId, 'priority', e.target.value)}>
-                        {PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
-                      </select>
-                      <input className="input text-sm py-1.5" type="date" title="Tentative date" aria-label="Tentative date" value={task.due_date}
-                        onChange={e => updateTask(assign._tempId, task._tempId, 'due_date', e.target.value)} />
-                      <button onClick={() => removeTask(assign._tempId, task._tempId)}
-                        className="p-1 text-red-400 hover:bg-red-50 rounded justify-self-end transition-colors">
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ))
             )}
+            <AssignmentsEditor
+              title={editMode ? 'New Assignments & Tasks' : undefined}
+              assignments={assignments} onChange={setAssignments} project={projectData} people={people}
+            />
           </div>
         )}
 
-        {/* ── Step 5: Review ───────────────────────────────────────────────── */}
-        {step === 5 && (
+        {/* ── Step 4: Review ───────────────────────────────────────────────── */}
+        {step === 4 && (
           <div className="space-y-6">
             <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
               <Eye size={18} /> Review & Submit
@@ -728,10 +572,10 @@ export default function CreateProject({ editMode = false }) {
                 )}
 
                 <div className="p-4 rounded-xl bg-gray-50 border border-gray-200">
-                  <p className="text-xs font-semibold text-gray-400 uppercase mb-2">Assignments</p>
-                  <p className="text-2xl font-bold text-gray-800">{activeAssigns.length}</p>
+                  <p className="text-xs font-semibold text-gray-400 uppercase mb-2">{editMode ? 'New assignments' : 'Assignments'}</p>
+                  <p className="text-2xl font-bold text-gray-800">{newAssignments.length}</p>
                   <p className="text-xs text-gray-400 mt-1">
-                    {activeAssigns.reduce((s, a) => s + a.tasks.filter(t => !t._deleted).length, 0)} tasks total
+                    {newAssignments.reduce((n, a) => n + a.tasks.length, 0)} tasks total
                   </p>
                 </div>
               </div>
@@ -755,7 +599,7 @@ export default function CreateProject({ editMode = false }) {
           <button className="btn-secondary" onClick={() => step > 1 && setStep(s => s - 1)} disabled={step === 1}>
             <ChevronLeft size={16} /> Back
           </button>
-          {step < 5 ? (
+          {step < STEPS.length ? (
             <button className="btn-primary" onClick={handleNext}>
               Next <ChevronRight size={16} />
             </button>

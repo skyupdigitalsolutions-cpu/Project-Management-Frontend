@@ -3,18 +3,17 @@ import { Plus, Pencil, Trash2, RefreshCw, CheckSquare } from 'lucide-react'
 import api from '../../api/axios'
 import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
-import ProjectAssigneeSelect from '../../components/common/ProjectAssigneeSelect'
+import TaskFormModal from '../../components/common/TaskFormModal'
 import { format } from 'date-fns'
 import {
-  PageHeader, SearchInput, SelectInput, Modal, ConfirmModal,
-  FormField, StatusBadge, PriorityBadge, Spinner, EmptyState, StatCard
+  PageHeader, SelectInput, ConfirmModal,
+  StatusBadge, PriorityBadge, Spinner, EmptyState, StatCard
 } from '../../components/common/UI'
 import { TaskTime, TaskTimeDetails, TaskActions } from '../../components/common/TaskTime'
 import { useAuth } from '../../context/AuthContext'
 
 const STATUSES   = ['todo','in-progress','completed','on-hold','cancelled']
 const PRIORITIES = ['low','medium','high','critical']
-const emptyForm  = { title:'', description:'', project_id:'', assigned_to:'', status:'todo', priority:'medium', due_date:'' }
 
 export default function ManagerTasks() {
   const { user } = useAuth()
@@ -27,11 +26,8 @@ export default function ManagerTasks() {
   const [statusF,  setStatusF]  = useState('')
   const [priF,     setPriF]     = useState('')
   const [projF,    setProjF]    = useState('')
-  const [modal,    setModal]    = useState(null)
+  const [taskForm, setTaskForm] = useState(null)   // {} = new task, { task } = edit
   const [delModal, setDelModal] = useState(null)
-  const [form,     setForm]     = useState(emptyForm)
-  const [target,   setTarget]   = useState(null)
-  const [saving,   setSaving]   = useState(false)
   const [deleting, setDeleting] = useState(false)
 
   // quiet = refresh in the background: no spinner, no error toast
@@ -64,32 +60,6 @@ export default function ManagerTasks() {
   useEffect(() => { load() }, [load])
   useLiveUpdates(['tasks', 'projects'], () => load(true))
 
-  const openCreate = () => { setForm(emptyForm); setTarget(null); setModal('form') }
-  const openEdit   = (t) => {
-    setForm({
-      title: t.title, description: t.description ?? '',
-      project_id: t.project_id?._id ?? t.project_id,
-      assigned_to: t.assigned_to?._id ?? t.assigned_to,
-      status: t.status, priority: t.priority,
-      due_date: t.due_date?.slice(0,10) ?? '',
-    })
-    setTarget(t); setModal('form')
-  }
-
-  const handleSave = async () => {
-    if (form.status === 'on-hold' && target?.status !== 'on-hold' && !form.hold_reason?.trim()) {
-      toast.error('Please enter a reason for the hold'); return
-    }
-    setSaving(true)
-    try {
-      if (target) await api.patch(`/tasks/${target._id}`, form)
-      else        await api.post('/tasks', form)
-      toast.success(target ? 'Task updated' : 'Task created')
-      setModal(null); load(true)
-    } catch (e) { toast.error(e.response?.data?.message || 'Failed') }
-    finally { setSaving(false) }
-  }
-
   const handleDelete = async () => {
     setDeleting(true)
     try {
@@ -99,7 +69,6 @@ export default function ManagerTasks() {
     finally { setDeleting(false) }
   }
 
-  const f = (k,v) => setForm(p => ({ ...p, [k]: v }))
   const s = stats || {}
 
   return (
@@ -107,7 +76,7 @@ export default function ManagerTasks() {
       <PageHeader
         title="Tasks"
         subtitle="Assign and track tasks across your projects"
-        action={<button className="btn-primary" onClick={openCreate}><Plus size={16}/> New Task</button>}
+        action={<button className="btn-primary" onClick={() => setTaskForm({})}><Plus size={16}/> New Task</button>}
       />
 
       {stats && (
@@ -131,7 +100,7 @@ export default function ManagerTasks() {
           <table className="w-full">
             <thead className="bg-gray-100/50">
               <tr>
-                {['Task','Project','Assigned To','Priority','Status','Time','Tentative Date','Actions'].map(h => (
+                {['Task','Project / Assignment','Assigned To','Priority','Status','Time','Tentative Date','Actions'].map(h => (
                   <th key={h} className="table-header text-left">{h}</th>
                 ))}
               </tr>
@@ -150,7 +119,10 @@ export default function ManagerTasks() {
                     <td className="table-cell">
                       <p className="font-medium text-gray-800 text-sm line-clamp-1">{t.title}</p>
                     </td>
-                    <td className="table-cell text-neutral text-[16px]">{t.project_id?.title ?? '—'}</td>
+                    <td className="table-cell text-neutral text-[16px]">
+                      {t.project_id?.title ?? '—'}
+                      {t.assignment_id?.title && <p className="text-xs text-gray-500">{t.assignment_id.title}</p>}
+                    </td>
                     <td className="table-cell">
                       <div className="flex items-center gap-2">
                         <div className="w-6 h-6 rounded-md bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-bold text-[16px]">
@@ -190,7 +162,7 @@ export default function ManagerTasks() {
                     </td>
                     <td className="table-cell">
                       <div className="flex gap-1">
-                        <button onClick={() => openEdit(t)} className="p-1.5 rounded-lg text-neutral hover:text-gray-800 hover:bg-white/10"><Pencil size={13}/></button>
+                        <button onClick={() => setTaskForm({ task: t })} className="p-1.5 rounded-lg text-neutral hover:text-gray-800 hover:bg-white/10"><Pencil size={13}/></button>
                         <button onClick={() => setDelModal(t)} className="p-1.5 rounded-lg text-neutral hover:text-red-400 hover:bg-red-500/10"><Trash2 size={13}/></button>
                       </div>
                     </td>
@@ -206,45 +178,12 @@ export default function ManagerTasks() {
         </div>
       </div>
 
-      <Modal
-        open={modal === 'form'} onClose={() => setModal(null)}
-        title={target ? 'Edit Task' : 'Create Task'}
-        footer={
-          <>
-            <button className="btn-secondary" onClick={() => setModal(null)} disabled={saving}>Cancel</button>
-            <button className="btn-primary" onClick={handleSave} disabled={saving}>
-              {saving ? <Spinner size="sm"/> : null}{target ? 'Save' : 'Create'}
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <FormField label="Title"><input className="input" value={form.title} onChange={e => f('title', e.target.value)} placeholder="Task title" /></FormField>
-          <FormField label="Description"><textarea className="input resize-none" rows={2} value={form.description} onChange={e => f('description', e.target.value)} /></FormField>
-          <FormField label="Project"><SelectInput value={form.project_id} onChange={v => setForm(p => ({ ...p, project_id: v, assigned_to: '' }))} placeholder="Select project" options={projects.map(p => ({ value:p._id, label:p.title }))} /></FormField>
-          <FormField label="Assign To">
-            {/* Only people relevant to the selected project (team + matching departments) */}
-            <ProjectAssigneeSelect
-              projectId={form.project_id}
-              projects={projects}
-              users={users}
-              value={form.assigned_to}
-              onChange={v => f('assigned_to', v)}
-              currentAssignee={target?.assigned_to}
-            />
-          </FormField>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FormField label="Status"><SelectInput value={form.status} onChange={v => f('status', v)} options={STATUSES.map(s => ({ value:s, label:s }))} /></FormField>
-            <FormField label="Priority"><SelectInput value={form.priority} onChange={v => f('priority', v)} options={PRIORITIES.map(p => ({ value:p, label:p }))} /></FormField>
-          </div>
-          {form.status === 'on-hold' && target?.status !== 'on-hold' && (
-            <FormField label="Reason for hold *">
-              <input className="input" maxLength={500} value={form.hold_reason ?? ''} onChange={e => f('hold_reason', e.target.value)} placeholder="Why is this task on hold?" />
-            </FormField>
-          )}
-          <FormField label="Tentative Date"><input className="input" type="date" value={form.due_date} onChange={e => f('due_date', e.target.value)} /></FormField>
-        </div>
-      </Modal>
+      {taskForm && (
+        <TaskFormModal
+          task={taskForm.task} defaults={{ project_id: projF }} projects={projects} users={users}
+          onClose={() => setTaskForm(null)} onSaved={() => { setTaskForm(null); load(true) }}
+        />
+      )}
 
       <ConfirmModal
         open={!!delModal} onClose={() => setDelModal(null)} onConfirm={handleDelete} loading={deleting}

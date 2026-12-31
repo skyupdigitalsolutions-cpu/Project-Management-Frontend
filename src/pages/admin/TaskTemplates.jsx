@@ -4,10 +4,13 @@
  * Admin UI to create/edit per-service task templates.
  *
  * When a project is created whose project type matches a template here, the
- * backend turns this template's tasks (with subtasks) into real tasks and
+ * backend turns this template's tasks into real tasks and
  * SKIPS the automatic AI generation for that project.
  *
  * Backend: /api/task-templates  (GET list/one, POST, PUT, DELETE)
+ *
+ * SUBTASKS are disabled for now: their screens are commented out, and subtasks
+ * already saved in a template stay saved.
  *
  * CSV IMPORT
  * ──────────
@@ -15,15 +18,13 @@
  * Expected columns (header row required, case-insensitive, extra columns ignored):
  *
  *   task_name*, description, designation, department, assigned_to,
- *   estimated_hours, priority, subtasks
+ *   estimated_hours, priority
  *
  * Aliases accepted: name/task → task_name, role → designation,
  * assignee/employee → assigned_to, hours → estimated_hours.
  *
  * - assigned_to matches an employee by exact name or email (case-insensitive).
  *   Unmatched values fall back to role-based auto-match with a warning.
- * - subtasks are separated by "|" (or ";") within the cell,
- *   e.g.  "Setup repo|Install deps|Configure CI"
  * - priority: low | medium | high | critical (defaults to medium)
  */
 
@@ -130,7 +131,7 @@ const HEADER_ALIASES = {
   assigned_to: 'assignedTo', assignee: 'assignedTo', employee: 'assignedTo',
   estimated_hours: 'estimatedHours', hours: 'estimatedHours', estimate: 'estimatedHours',
   priority: 'priority',
-  subtasks: 'subtasks', subtask: 'subtasks',
+  // subtasks: 'subtasks', subtask: 'subtasks',   // SUBTASKS (disabled for now)
 }
 
 const normalizeHeader = (h) =>
@@ -222,12 +223,12 @@ function csvToTasks(text, employees) {
 }
 
 const SAMPLE_CSV = [
-  'task_name,description,designation,department,assigned_to,estimated_hours,priority,subtasks',
-  'Requirement gathering,Collect client requirements and sitemap,Project Manager,Management,,6,high,Kickoff call|Prepare sitemap|Client sign-off',
-  'UI design,Design homepage and inner pages,UI UX Designer,Design,,16,high,Wireframes|High-fidelity mockups|Design review',
-  'Frontend development,Build responsive pages from approved designs,Frontend Developer,Engineering,,24,medium,Setup project|Build components|Responsive testing',
-  'Backend development,APIs and database schema,Backend Developer,Engineering,,24,medium,Schema design|Auth APIs|CRUD APIs',
-  'QA & launch,Cross-browser testing and go-live,Frontend Developer,Engineering,,8,critical,Test checklist|Bug fixes|Deploy',
+  'task_name,description,designation,department,assigned_to,estimated_hours,priority',
+  'Requirement gathering,Collect client requirements and sitemap,Project Manager,Management,,6,high',
+  'UI design,Design homepage and inner pages,UI UX Designer,Design,,16,high',
+  'Frontend development,Build responsive pages from approved designs,Frontend Developer,Engineering,,24,medium',
+  'Backend development,APIs and database schema,Backend Developer,Engineering,,24,medium',
+  'QA & launch,Cross-browser testing and go-live,Frontend Developer,Engineering,,8,critical',
 ].join('\n')
 
 function downloadSampleCsv() {
@@ -701,11 +702,13 @@ function TemplateCard({ tpl, onEdit, onDelete }) {
                       {t.estimatedHours || 8}h
                     </span>
                   </div>
+                  {/* SUBTASKS (disabled for now)
                   {t.subtasks?.length > 0 && (
                     <ul className="mt-1 ml-6 list-disc space-y-0.5 text-xs text-slate-500">
                       {t.subtasks.map((s, si) => <li key={si}>{s.name}</li>)}
                     </ul>
                   )}
+                  */}
                 </li>
               ))}
             </ol>
@@ -815,7 +818,7 @@ function TaskEditor({
           </FormField>
         </div>
 
-        {/* Subtasks */}
+        {/* SUBTASKS (disabled for now)
         <div className="rounded-lg border border-slate-200 bg-white p-3">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-600">
@@ -853,6 +856,7 @@ function TaskEditor({
             </div>
           )}
         </div>
+        */}
       </div>
     </div>
   )

@@ -159,7 +159,7 @@ export default function ExcelUpload({ projectId, projectName = 'this project', o
             <div>
               <p className="text-sm font-semibold text-blue-800">Download Template</p>
               <p className="text-xs text-blue-600 mt-0.5">
-                Columns: Task, Subtask, Role, Department, Priority, Duration, Dependency, Description, Module
+                Columns: Task, Role, Department, Priority, Duration, Dependency, Description, Module
               </p>
             </div>
             <button onClick={downloadTemplate} className="btn-secondary text-xs px-3 py-1.5 gap-1.5">
