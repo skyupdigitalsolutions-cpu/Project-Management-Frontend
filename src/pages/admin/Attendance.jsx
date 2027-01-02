@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import api, { fetchAllLeaves, updateLeaveStatus } from '../../api/axios'
 import toast from 'react-hot-toast'
-import { format } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import {
   PageHeader, StatCard, SelectInput, Modal,
   FormField, StatusBadge, Spinner, EmptyState,
@@ -207,11 +207,13 @@ function ImportHolidaysModal({ existing, onClose, onSuccess }) {
       if (d) return new Date(d.y, d.m - 1, d.d)
     }
     const s = String(raw).trim()
-    if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) {
-      const [dd, mm, yyyy] = s.split('/'); return new Date(`${yyyy}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`)
-    }
-    if (/^\d{1,2}-\d{1,2}-\d{4}$/.test(s)) {
-      const [dd, mm, yyyy] = s.split('-'); return new Date(`${yyyy}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`)
+    // Day first, as written in India: 01-05-2027, 1/5/2027, 01.05.27 = 1 May 2027
+    const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})$/)
+    const ymd = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/)
+    if (dmy || ymd) {
+      const [y, m, d] = (dmy ? [dmy[3].padStart(4, '20'), dmy[2], dmy[1]] : ymd.slice(1)).map(Number)
+      const date = new Date(y, m - 1, d)
+      return date.getMonth() === m - 1 && date.getDate() === d ? date : null   // no 31 February
     }
     const dt = new Date(s)
     return isNaN(dt) ? null : dt
@@ -223,7 +225,8 @@ function ImportHolidaysModal({ existing, onClose, onSuccess }) {
     const reader = new FileReader()
     reader.onload = (ev) => {
       try {
-        const wb  = XLSX.read(ev.target.result, { type: 'array', cellDates: false })
+        // raw: leave dates in a CSV as typed; otherwise 01-05-2027 is read as 5 January
+        const wb  = XLSX.read(ev.target.result, { type: 'array', cellDates: false, raw: true })
         const ws  = wb.Sheets[wb.SheetNames[0]]
         const raw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' })
         let headerIdx = 0
@@ -254,23 +257,33 @@ function ImportHolidaysModal({ existing, onClose, onSuccess }) {
     reader.readAsArrayBuffer(file)
   }
 
+  // The date this holiday is saved under now, when the file has another one for the same year
+  const movedFrom = ({ date, name }) => existing
+    .filter(h => h.name.trim().toLowerCase() === name.toLowerCase() && h.date.slice(0, 4) === date.slice(0, 4))
+    .map(h => h.date.slice(0, 10))
+    .find(d => d !== date && !rows.some(r => r.date === d))
+
   const handleImport = async () => {
     setImp(true)
-    // Dates that are already holidays get the name and type from the file
+    // Dates that are already holidays get the name and type from the file;
+    // a holiday saved under another date is moved to the date in the file
     const current = new Map(existing.map(h => [h.date.slice(0, 10), h]))
-    let added = 0, updated = 0
+    let added = 0, updated = 0, moved = 0
     const failed = []
-    for (const { date, name, description, is_optional } of rows) {
-      const old = current.get(date)
-      if (old && old.name === name && !!old.is_optional === is_optional) continue
+    for (const row of rows) {
+      const { date, name, description, is_optional } = row
+      const old = current.get(date), from = movedFrom(row)
+      if (old && old.name === name && !!old.is_optional === is_optional && !from) continue
       try {
-        if (old) { await api.patch(`/policy/holidays/${date}`, { name, is_optional, ...(description && { description }) }); updated++ }
-        else     { await api.post('/policy/holidays', { date, name, description, is_optional }); added++ }
+        if (old) await api.patch(`/policy/holidays/${date}`, { name, is_optional, ...(description && { description }) })
+        else     await api.post('/policy/holidays', { date, name, description, is_optional })
+        if (from) await api.delete(`/policy/holidays/${from}`)
+        if (from) moved++; else if (old) updated++; else added++
       } catch (e) { failed.push(`${name}: ${e.response?.data?.message || 'not saved'}`) }
     }
     setImp(false)
-    const unchanged = rows.length - added - updated - failed.length
-    const summary = [added && `${added} added`, updated && `${updated} updated`, unchanged && `${unchanged} already there`].filter(Boolean).join(', ')
+    const unchanged = rows.length - added - updated - moved - failed.length
+    const summary = [added && `${added} added`, updated && `${updated} updated`, moved && `${moved} moved to the right date`, unchanged && `${unchanged} already there`].filter(Boolean).join(', ')
     if (summary) toast.success(`Holidays: ${summary}`)
     if (failed.length) { setErrors(failed); toast.error(`${failed.length} could not be saved`) }
     onSuccess(failed.length === 0, rows[0]?.date.slice(0, 4))
@@ -293,7 +306,7 @@ function ImportHolidaysModal({ existing, onClose, onSuccess }) {
                 <AlertCircle size={15} className="mt-0.5 shrink-0 text-blue-500" />
                 <div>
                   <p className="font-semibold mb-1">Expected columns (order doesn't matter):</p>
-                  <p><code className="bg-blue-100 px-1 rounded">Date</code> — YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, or Excel date</p>
+                  <p><code className="bg-blue-100 px-1 rounded">Date</code> — DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD, or Excel date</p>
                   <p><code className="bg-blue-100 px-1 rounded">Holiday Name</code> — required &nbsp;|&nbsp; <code className="bg-blue-100 px-1 rounded">Description</code> — can be empty</p>
                   <p><code className="bg-blue-100 px-1 rounded">Type</code> — Fixed or Optional (empty counts as Fixed)</p>
                 </div>
@@ -339,7 +352,10 @@ function ImportHolidaysModal({ existing, onClose, onSuccess }) {
                     <tbody className="divide-y divide-gray-50">
                       {rows.map((r, i) => (
                         <tr key={i} className="hover:bg-gray-50">
-                          <td className="px-4 py-2.5 font-mono text-xs text-gray-700">{r.displayDate}</td>
+                          <td className="px-4 py-2.5 font-mono text-xs text-gray-700">
+                            {r.displayDate}
+                            {movedFrom(r) && <span className="block font-sans text-amber-700">was {format(parseISO(movedFrom(r)), 'dd MMM')}</span>}
+                          </td>
                           <td className="px-4 py-2.5 text-xs text-gray-400">{r.day}</td>
                           <td className="px-4 py-2.5 font-medium text-gray-800">{r.name}</td>
                           <td className="px-4 py-2.5 text-gray-700">{holidayType(r.is_optional)}</td>
