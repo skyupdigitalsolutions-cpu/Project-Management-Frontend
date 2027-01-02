@@ -10,6 +10,7 @@ import api, { fetchMyLeaves } from '../../api/axios'
 import { useLiveUpdates } from '../../utils/liveUpdates'
 import toast from 'react-hot-toast'
 import { StatCard, Spinner, StatusBadge, PriorityBadge } from '../../components/common/UI'
+import UpcomingHolidays from '../../components/common/UpcomingHolidays'
 import { TaskTime } from '../../components/common/TaskTime'
 import { useAuth } from '../../context/AuthContext'
 import { format, parseISO } from 'date-fns'
@@ -517,6 +518,8 @@ export default function EmployeeDashboard() {
           ))}
         </div>
       )}
+
+      <UpcomingHolidays />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 

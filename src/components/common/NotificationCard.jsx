@@ -3,15 +3,16 @@
  * One notification row, used by the Notifications pages and the bell.
  *
  * Props: notification, unread, person ("From Ravi"), time, compact,
- *        onRead, onReply, onDelete, children (shown under the text)
+ *        onOpen (a page link was clicked), onRead, onReply, onDelete, children (shown under the text)
  */
+import { Link } from 'react-router-dom'
 import { Reply, Trash2, Video } from 'lucide-react'
 import { describeNotification } from '../../utils/notifications'
 
 const ACTION = 'p-1.5 rounded-lg text-gray-400 transition-colors'
 
-export default function NotificationCard({ notification, unread = false, person, time, compact = false, onRead, onReply, onDelete, children }) {
-  const { title, text, link, Icon, tone } = describeNotification(notification)
+export default function NotificationCard({ notification, unread = false, person, time, compact = false, onOpen, onRead, onReply, onDelete, children }) {
+  const { title, text, link, page, Icon, tone } = describeNotification(notification)
   return (
     <li className={`flex items-start gap-3 ${compact ? 'px-4 py-3' : 'px-4 py-4 sm:px-5 sm:gap-4'} ${unread ? 'bg-purple-50/40' : 'bg-white'}`}>
       <span className={`flex shrink-0 items-center justify-center rounded-lg ${compact ? 'w-8 h-8' : 'w-10 h-10'} ${tone}`}>
@@ -33,6 +34,7 @@ export default function NotificationCard({ notification, unread = false, person,
             <Video size={13} /> Join meeting
           </a>
         )}
+        {page && <Link to={page.to} onClick={onOpen} className="mt-1.5 inline-block text-xs font-medium text-primary hover:underline">{page.label}</Link>}
         {unread && onRead && (
           <button type="button" onClick={onRead} className="mt-2 block text-xs font-medium text-primary hover:underline">Mark as read</button>
         )}

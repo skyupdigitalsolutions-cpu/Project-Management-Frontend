@@ -1,6 +1,6 @@
 /** Name, icon and colour of each notification type, and helpers for its text. */
 import {
-  AlertTriangle, Bell, CalendarClock, CalendarOff, CheckCircle2, ClipboardList, Clock,
+  AlertTriangle, Bell, CalendarClock, CalendarDays, CalendarOff, CheckCircle2, ClipboardList, Clock,
   FileText, FolderKanban, ShieldCheck, UserPlus, Video,
 } from 'lucide-react'
 
@@ -35,6 +35,7 @@ const TYPES = {
   wfh_requested:          ['Work from home request', CalendarOff, 'amber'],
   daily_report_submitted: ['Daily report', FileText, 'gray'],
   daily_plan_reminder:    ["Today's plan", CalendarClock, 'purple'],
+  holiday_list:           ['Holiday list', CalendarDays, 'green'],
   meeting_invite:         ['Meeting invite', Video, 'purple'],
   system_alert:           ['System alert', AlertTriangle, 'amber'],
   general:                ['Message', Bell, 'gray'],
@@ -45,7 +46,7 @@ export const notificationLabel = (type) =>
 
 const LINK = /https?:\/\/\S+/
 
-/** { title, text, link, Icon, tone } ready to show */
+/** { title, text, link, page, Icon, tone } ready to show; page = { to, label } inside the app */
 export function describeNotification(n) {
   let [title, Icon, tone] = TYPES[n.type] ?? [notificationLabel(n.type), Bell, 'gray']
   // The icon already says it: drop the emoji in front of the text
@@ -60,5 +61,7 @@ export function describeNotification(n) {
     link = text.match(LINK)?.[0] ?? null
     if (link) text = text.replace(/(?:Join:\s*)?https?:\/\/\S+/, '').trim()
   }
-  return { title, text, link, Icon, tone: TONE[tone] }
+  const page = n.type === 'holiday_list' && !n.is_sent
+    ? { to: '/employee/attendance?tab=holidays', label: 'View holidays' } : null
+  return { title, text, link, page, Icon, tone: TONE[tone] }
 }

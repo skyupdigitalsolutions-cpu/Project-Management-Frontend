@@ -1255,6 +1255,8 @@ function PolicySettingsTab() {
   const [section,     setSection]     = useState('hours')
   const [newHoliday,  setNewHoliday]  = useState({ date: '', name: '', is_optional: false })
   const [holidayYear, setHolidayYear] = useState(String(new Date().getFullYear()))
+  const [notifyOpen,  setNotifyOpen]  = useState(false)
+  const [notifying,   setNotifying]   = useState(false)
   const [addingHol,   setAddingHol]   = useState(false)
   const [importModal, setImportModal] = useState(false)
 
@@ -1304,6 +1306,17 @@ function PolicySettingsTab() {
       pd('holidays', data.data.holidays)
       toast.success(`${holiday.name} is now ${is_optional ? 'an optional' : 'a fixed'} holiday`)
     } catch (e) { toast.error(e.response?.data?.message || 'Failed to change the type') }
+  }
+
+  const handleNotifyHolidays = async () => {
+    setNotifying(true)
+    try {
+      const { data } = await api.post('/policy/holidays/notify', { year: holidayYear })
+      const n = data.data.recipients
+      toast.success(`${n} employee${n === 1 ? '' : 's'} notified`)
+      setNotifyOpen(false)
+    } catch (e) { toast.error(e.response?.data?.message || 'Failed to notify the employees') }
+    finally { setNotifying(false) }
   }
 
   const handleRemoveHoliday = async (date) => {
@@ -1518,9 +1531,14 @@ function PolicySettingsTab() {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-semibold text-gray-800 flex items-center gap-2"><Calendar size={16} /> Holiday Calendar</h3>
-              <Select className="input w-28" aria-label="Year" value={holidayYear} onChange={e => setHolidayYear(e.target.value)}>
-                {holidayYears.map(y => <option key={y} value={y}>{y}</option>)}
-              </Select>
+              <div className="flex items-center gap-3">
+                {yearHolidays.length > 0 && (
+                  <button type="button" className="btn-secondary" onClick={() => setNotifyOpen(true)}><Send size={14} /> Notify Employees</button>
+                )}
+                <Select className="input w-28" aria-label="Year" value={holidayYear} onChange={e => setHolidayYear(e.target.value)}>
+                  {holidayYears.map(y => <option key={y} value={y}>{y}</option>)}
+                </Select>
+              </div>
             </div>
 
             <div className="rounded-xl border border-gray-200 p-4 bg-gray-50">
@@ -1592,6 +1610,21 @@ function PolicySettingsTab() {
             ))}
           </div>
         )}
+
+        <Modal
+          open={notifyOpen} onClose={() => setNotifyOpen(false)} title="Notify Employees"
+          footer={
+            <>
+              <button className="btn-secondary" onClick={() => setNotifyOpen(false)} disabled={notifying}>Cancel</button>
+              <button className="btn-primary" onClick={handleNotifyHolidays} disabled={notifying}>{notifying ? 'Sending…' : 'Send'}</button>
+            </>
+          }
+        >
+          <p className="text-sm text-gray-600">
+            Every active employee gets one notification that the {holidayYear} holiday list is available
+            ({yearHolidays.length} holiday{yearHolidays.length === 1 ? '' : 's'}), with a link to open it.
+          </p>
+        </Modal>
 
         {importModal && (
           <ImportHolidaysModal

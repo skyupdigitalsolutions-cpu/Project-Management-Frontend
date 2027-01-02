@@ -795,7 +795,7 @@ export default function NotificationBell() {
 
               return (
                 <NotificationCard
-                  key={n._id} compact notification={n} unread={!n.is_read}
+                  key={n._id} compact onOpen={() => setOpen(false)} notification={n} unread={!n.is_read}
                   time={formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
                   onReply={canReply && n.sender_id && !isReplying ? () => openReply(n) : undefined}
                 >

@@ -1,15 +1,17 @@
 // Employee Attendance page
 
 import { useEffect, useState, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   LogIn, LogOut, Clock, CalendarOff, FileText, Image, BellElectric,
-  CheckCircle2, XCircle, AlertCircle, Coffee, PlayCircle, Home, Lock,
+  CheckCircle2, XCircle, AlertCircle, Coffee, CalendarDays, PlayCircle, Home, Lock,
 } from 'lucide-react'
 import api, { fetchMyLeaves } from '../../api/axios'
 import toast from 'react-hot-toast'
 import { format, parseISO } from 'date-fns'
 import { PageHeader, StatusBadge, Spinner, EmptyState, StatCard } from '../../components/common/UI'
 import WfhRequestModal from '../../components/common/WfhRequestModal'
+import HolidayList from '../../components/common/HolidayList'
 import ApplyLeaveModal from '../../components/common/ApplyLeaveModal'
 import { LEAVE_TYPES } from '../../utils/leaveTypes'
 
@@ -52,7 +54,10 @@ function useLiveTick(active) {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function EmployeeAttendance() {
-  const [activeTab,  setActiveTab]  = useState('attendance')
+  // The open tab is in the address (?tab=holidays), so links can open it
+  const [params, setParams] = useSearchParams()
+  const activeTab    = ['leaves', 'holidays'].includes(params.get('tab')) ? params.get('tab') : 'attendance'
+  const setActiveTab = (tab) => setParams(tab === 'attendance' ? {} : { tab }, { replace: true })
   const [today,      setToday]      = useState(null)
   const [history,    setHistory]    = useState([])
   const [leaves,     setLeaves]     = useState([])
@@ -176,6 +181,7 @@ export default function EmployeeAttendance() {
         {[
           { id: 'attendance', label: 'Attendance',    icon: Clock       },
           { id: 'leaves',     label: `Leave Requests${leaves.length > 0 ? ` (${leaves.length})` : ''}`, icon: CalendarOff },
+          { id: 'holidays',   label: 'Holidays',      icon: CalendarDays },
         ].map(tab => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
@@ -435,6 +441,8 @@ export default function EmployeeAttendance() {
       {activeTab === 'leaves' && (
         <LeaveHistoryTab leaves={leaves} loading={loading} onApply={() => setLeaveModal(true)} />
       )}
+
+      {activeTab === 'holidays' && <HolidayList />}
 
       {leaveModal && (
         <ApplyLeaveModal
