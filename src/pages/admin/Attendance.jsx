@@ -28,7 +28,7 @@ import {
   PageHeader, StatCard, SelectInput, Modal,
   FormField, StatusBadge, Spinner, EmptyState,
 } from '../../components/common/UI'
-
+import Select from '../../components/common/Select'
 import * as XLSX from 'xlsx'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -162,21 +162,37 @@ export default function AdminAttendance() {
 }
 
 
+const holidayType = (isOptional) => (isOptional ? 'Optional' : 'Fixed')
+
+/** "Fixed" / "Optional" from a file → is_optional. Empty = fixed; null = not understood. */
+const readHolidayType = (text) => {
+  const t = text.toLowerCase()
+  return !t || t.startsWith('fix') ? false : t.startsWith('opt') ? true : null
+}
+
+const HolidayTypeSelect = ({ value, onChange, label = 'Type' }) => (
+  <Select aria-label={label} value={value ? 'optional' : 'fixed'} onChange={e => onChange(e.target.value === 'optional')}>
+    <option value="fixed">Fixed Holiday</option>
+    <option value="optional">Optional Holiday</option>
+  </Select>
+)
+
 function downloadHolidayTemplate() {
+  const year = new Date().getFullYear()
   const ws = XLSX.utils.aoa_to_sheet([
-    ['Date',       'Holiday Name',    'Description'],
-    ['2026-01-26', 'Republic Day',    'National holiday'],
-    ['2026-08-15', 'Independence Day','National holiday'],
-    ['2026-10-02', 'Gandhi Jayanti',  'National holiday'],
+    ['Date',          'Holiday Name',     'Type',     'Description'],
+    [`${year}-01-26`, 'Republic Day',     'Fixed',    'National holiday'],
+    [`${year}-08-15`, 'Independence Day', 'Fixed',    'National holiday'],
+    [`${year}-12-25`, 'Christmas',        'Optional', ''],
   ])
-  ws['!cols'] = [{ wch: 14 }, { wch: 28 }, { wch: 32 }]
+  ws['!cols'] = [{ wch: 14 }, { wch: 28 }, { wch: 12 }, { wch: 32 }]
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Holidays')
   XLSX.writeFile(wb, 'holiday_import_template.xlsx')
   toast.success('Template downloaded!')
 }
 
-function ImportHolidaysModal({ onClose, onSuccess }) {
+function ImportHolidaysModal({ existing, onClose, onSuccess }) {
   const fileRef              = useRef()
   const [rows,    setRows]   = useState([])
   const [errors,  setErrors] = useState([])
@@ -216,7 +232,8 @@ function ImportHolidaysModal({ onClose, onSuccess }) {
         }
         const headers = raw[headerIdx].map(h => String(h).toLowerCase().trim())
         const dateCol = headers.findIndex(h => h.includes('date'))
-        const nameCol = headers.findIndex(h => h.includes('name') || h.includes('holiday'))
+        const nameCol = headers.findIndex(h => h.includes('name') || (h.includes('holiday') && !h.includes('type')))
+        const typeCol = headers.findIndex(h => h.includes('type'))
         const descCol = headers.findIndex(h => h.includes('desc') || h.includes('note'))
         if (dateCol === -1 || nameCol === -1) { toast.error('Could not find Date and Name columns. Use the template.'); return }
         const parsed = [], errs = []
@@ -226,8 +243,10 @@ function ImportHolidaysModal({ onClose, onSuccess }) {
           if (!rawDate && !rawName) return
           const dt = parseAnyDate(rawDate)
           if (!dt || isNaN(dt)) { errs.push(`Row ${headerIdx+i+2}: Invalid date "${rawDate}"`); return }
+          const isOptional = readHolidayType(typeCol >= 0 ? String(row[typeCol] ?? '').trim() : '')
+          if (isOptional === null) { errs.push(`Row ${headerIdx+i+2}: Type must be Fixed or Optional, not "${row[typeCol]}"`); return }
           if (!rawName)          { errs.push(`Row ${headerIdx+i+2}: Holiday name is empty`);     return }
-          parsed.push({ date: format(dt,'yyyy-MM-dd'), displayDate: format(dt,'dd MMM yyyy'), day: format(dt,'EEEE'), name: rawName, description: rawDesc || null })
+          parsed.push({ date: format(dt,'yyyy-MM-dd'), displayDate: format(dt,'dd MMM yyyy'), day: format(dt,'EEEE'), name: rawName, description: rawDesc || null, is_optional: isOptional })
         })
         setRows(parsed); setErrors(errs); setStep('preview')
       } catch (err) { toast.error('Failed to parse file: ' + err.message) }
@@ -237,18 +256,24 @@ function ImportHolidaysModal({ onClose, onSuccess }) {
 
   const handleImport = async () => {
     setImp(true)
-    let added = 0, skipped = 0
-    for (const row of rows) {
+    // Dates that are already holidays get the name and type from the file
+    const current = new Map(existing.map(h => [h.date.slice(0, 10), h]))
+    let added = 0, updated = 0
+    const failed = []
+    for (const { date, name, description, is_optional } of rows) {
+      const old = current.get(date)
+      if (old && old.name === name && !!old.is_optional === is_optional) continue
       try {
-        await api.post('/policy/holidays', { date: row.date, name: row.name, description: row.description })
-        added++
-      } catch (e) {
-        if (e.response?.data?.message?.includes('already exists')) skipped++
-      }
+        if (old) { await api.patch(`/policy/holidays/${date}`, { name, is_optional, ...(description && { description }) }); updated++ }
+        else     { await api.post('/policy/holidays', { date, name, description, is_optional }); added++ }
+      } catch (e) { failed.push(`${name}: ${e.response?.data?.message || 'not saved'}`) }
     }
-    setImp(false); setStep('done')
-    if (added > 0) { toast.success(`${added} holiday${added > 1 ? 's' : ''} imported!`); onSuccess() }
-    if (skipped > 0) toast(`${skipped} already existed — skipped`, { icon: 'ℹ️' })
+    setImp(false)
+    const unchanged = rows.length - added - updated - failed.length
+    const summary = [added && `${added} added`, updated && `${updated} updated`, unchanged && `${unchanged} already there`].filter(Boolean).join(', ')
+    if (summary) toast.success(`Holidays: ${summary}`)
+    if (failed.length) { setErrors(failed); toast.error(`${failed.length} could not be saved`) }
+    onSuccess(failed.length === 0, rows[0]?.date.slice(0, 4))
   }
 
   return (
@@ -269,7 +294,8 @@ function ImportHolidaysModal({ onClose, onSuccess }) {
                 <div>
                   <p className="font-semibold mb-1">Expected columns (order doesn't matter):</p>
                   <p><code className="bg-blue-100 px-1 rounded">Date</code> — YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, or Excel date</p>
-                  <p><code className="bg-blue-100 px-1 rounded">Holiday Name</code> — required &nbsp;|&nbsp; <code className="bg-blue-100 px-1 rounded">Description</code> — optional</p>
+                  <p><code className="bg-blue-100 px-1 rounded">Holiday Name</code> — required &nbsp;|&nbsp; <code className="bg-blue-100 px-1 rounded">Description</code> — can be empty</p>
+                  <p><code className="bg-blue-100 px-1 rounded">Type</code> — Fixed or Optional (empty counts as Fixed)</p>
                 </div>
               </div>
               <div
@@ -307,7 +333,7 @@ function ImportHolidaysModal({ onClose, onSuccess }) {
                 <div className="border border-gray-100 rounded-xl overflow-hidden overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50"><tr>
-                      {['Date','Day','Holiday Name','Description'].map(h =>
+                      {['Date','Day','Holiday Name','Type','Description'].map(h =>
                         <th key={h} className="text-left text-xs font-semibold text-gray-400 uppercase px-4 py-2.5">{h}</th>)}
                     </tr></thead>
                     <tbody className="divide-y divide-gray-50">
@@ -316,6 +342,7 @@ function ImportHolidaysModal({ onClose, onSuccess }) {
                           <td className="px-4 py-2.5 font-mono text-xs text-gray-700">{r.displayDate}</td>
                           <td className="px-4 py-2.5 text-xs text-gray-400">{r.day}</td>
                           <td className="px-4 py-2.5 font-medium text-gray-800">{r.name}</td>
+                          <td className="px-4 py-2.5 text-gray-700">{holidayType(r.is_optional)}</td>
                           <td className="px-4 py-2.5 text-gray-400">{r.description || '—'}</td>
                         </tr>
                       ))}
@@ -325,23 +352,14 @@ function ImportHolidaysModal({ onClose, onSuccess }) {
               )}
             </div>
           )}
-
-          {step === 'done' && (
-            <div className="flex flex-col items-center justify-center py-10 gap-3">
-              <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center">
-                <CheckCircle2 size={32} className="text-emerald-600" />
-              </div>
-              <p className="text-lg font-bold text-gray-800">Import Complete</p>
-            </div>
-          )}
         </div>
 
         <div className="flex gap-3 justify-end px-6 py-4 border-t border-gray-100 shrink-0">
-          <button className="btn-secondary" onClick={onClose}>{step === 'done' ? 'Close' : 'Cancel'}</button>
+          <button className="btn-secondary" onClick={onClose}>Cancel</button>
           {step === 'preview' && rows.length > 0 && (
             <button className="btn-primary flex items-center gap-2" onClick={handleImport} disabled={importing}>
-              {importing ? <Spinner size="sm" /> : <Upload size={14} />}
-              Import {rows.length} Holiday{rows.length !== 1 ? 's' : ''}
+              <Upload size={14} />
+              {importing ? 'Saving…' : `Import ${rows.length} Holiday${rows.length !== 1 ? 's' : ''}`}
             </button>
           )}
         </div>
@@ -1236,11 +1254,12 @@ function PolicySettingsTab() {
   const [saving,      setSaving]      = useState(false)
   const [section,     setSection]     = useState('hours')
   const [newHoliday,  setNewHoliday]  = useState({ date: '', name: '', is_optional: false })
+  const [holidayYear, setHolidayYear] = useState(String(new Date().getFullYear()))
   const [addingHol,   setAddingHol]   = useState(false)
   const [importModal, setImportModal] = useState(false)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (quiet) => {
+    if (quiet !== true) setLoading(true)
     try {
       const res = await api.get('/policy')
       setPolicy(res.data.data)
@@ -1272,17 +1291,26 @@ function PolicySettingsTab() {
     try {
       await api.post('/policy/holidays', newHoliday)
       toast.success('Holiday added')
+      setHolidayYear(newHoliday.date.slice(0, 4))
       setNewHoliday({ date: '', name: '', is_optional: false })
-      load()
+      load(true)
     } catch (e) { toast.error(e.response?.data?.message || 'Failed') }
     finally { setAddingHol(false) }
+  }
+
+  const handleHolidayType = async (holiday, is_optional) => {
+    try {
+      const { data } = await api.patch(`/policy/holidays/${holiday.date.slice(0, 10)}`, { is_optional })
+      pd('holidays', data.data.holidays)
+      toast.success(`${holiday.name} is now ${is_optional ? 'an optional' : 'a fixed'} holiday`)
+    } catch (e) { toast.error(e.response?.data?.message || 'Failed to change the type') }
   }
 
   const handleRemoveHoliday = async (date) => {
     try {
       await api.delete(`/policy/holidays/${date}`)
       toast.success('Holiday removed')
-      load()
+      load(true)
     } catch { toast.error('Failed to remove holiday') }
   }
 
@@ -1291,6 +1319,11 @@ function PolicySettingsTab() {
     updated[index] = { ...updated[index], [key]: value }
     pd('leave_types', updated)
   }
+
+  const holidays     = [...(policy?.holidays ?? [])].sort((a, b) => new Date(a.date) - new Date(b.date))
+  const yearHolidays = holidays.filter(h => h.date.slice(0, 4) === holidayYear)
+  const thisYear     = new Date().getFullYear()
+  const holidayYears = [...new Set([...holidays.map(h => h.date.slice(0, 4)), String(thisYear), String(thisYear + 1), holidayYear])].sort()
 
   const SECTIONS = [
     { id: 'hours',    label: 'Working Hours',  icon: Clock },
@@ -1483,7 +1516,12 @@ function PolicySettingsTab() {
         {/* Holidays Calendar */}
         {section === 'holidays' && (
           <div className="space-y-4">
-            <h3 className="font-semibold text-gray-800 flex items-center gap-2"><Calendar size={16} /> Holiday Calendar — {policy?.year ?? new Date().getFullYear()}</h3>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-semibold text-gray-800 flex items-center gap-2"><Calendar size={16} /> Holiday Calendar</h3>
+              <Select className="input w-28" aria-label="Year" value={holidayYear} onChange={e => setHolidayYear(e.target.value)}>
+                {holidayYears.map(y => <option key={y} value={y}>{y}</option>)}
+              </Select>
+            </div>
 
             <div className="rounded-xl border border-gray-200 p-4 bg-gray-50">
               <div className="flex items-center justify-between mb-3">
@@ -1512,58 +1550,54 @@ function PolicySettingsTab() {
                   <input className="input" placeholder="e.g. Diwali, Christmas..." value={newHoliday.name}
                     onChange={e => setNewHoliday(h => ({ ...h, name: e.target.value }))} />
                 </FormField>
-                <label className="flex items-center gap-2 text-sm text-gray-600 mb-1 cursor-pointer">
-                  <input type="checkbox" checked={newHoliday.is_optional}
-                    onChange={e => setNewHoliday(h => ({ ...h, is_optional: e.target.checked }))}
-                    className="accent-primary" />
-                  Optional
-                </label>
+                <div className="w-48">
+                  <FormField label="Type">
+                    <HolidayTypeSelect value={newHoliday.is_optional} onChange={is_optional => setNewHoliday(h => ({ ...h, is_optional }))} />
+                  </FormField>
+                </div>
                 <button onClick={handleAddHoliday} disabled={addingHol}
-                  className="btn-primary flex items-center gap-2 mb-1">
-                  {addingHol ? <Spinner size="sm" /> : <Plus size={14} />} Add
+                  className="btn-primary flex items-center gap-2">
+                  <Plus size={14} /> {addingHol ? 'Saving…' : 'Add'}
                 </button>
               </div>
             </div>
 
-            {(policy?.holidays ?? []).length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-6">No holidays added yet.</p>
-            ) : (
-              <div className="space-y-2">
-                {(policy?.holidays ?? [])
-                  .sort((a, b) => new Date(a.date) - new Date(b.date))
-                  .map((h, i) => (
-                    <div key={i} className="flex items-center justify-between px-4 py-3 rounded-xl border border-gray-100 bg-white hover:bg-gray-50">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary text-xs font-bold">
-                          {format(new Date(h.date), 'dd')}
-                          <br />
-                          <span className="text-[8px]">{format(new Date(h.date), 'MMM')}</span>
-                        </div>
-                        <div>
+            {yearHolidays.length === 0 ? (
+              <p className="text-sm text-gray-500 text-center py-6">No holidays added for {holidayYear} yet.</p>
+            ) : [
+              { title: 'Fixed Holidays',    note: 'A day off for everyone',                              list: yearHolidays.filter(h => !h.is_optional) },
+              { title: 'Optional Holidays', note: 'A working day, unless the employee takes it as leave', list: yearHolidays.filter(h => h.is_optional) },
+            ].map(({ title, note, list }) => (
+              <section key={title}>
+                <h4 className="text-sm font-semibold text-gray-800">{title} <span className="font-normal text-gray-500">({list.length})</span></h4>
+                <p className="text-xs text-gray-500 mt-0.5 mb-2">{note}</p>
+                {list.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-gray-300 py-4 text-center text-sm text-gray-500">None</p>
+                ) : (
+                  <ul className="rounded-lg border border-gray-200 bg-white divide-y divide-gray-100">
+                    {list.map(h => (
+                      <li key={h.date} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+                        <div className="flex-1 min-w-[180px]">
                           <p className="text-sm font-medium text-gray-800">{h.name}</p>
-                          <p className="text-xs text-gray-400">{format(new Date(h.date), 'EEEE, dd MMM yyyy')}</p>
+                          <p className="text-xs text-gray-500">{format(new Date(h.date), 'EEEE, d MMMM yyyy')}{h.description ? ` · ${h.description}` : ''}</p>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {h.is_optional && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-600 border border-amber-200">Optional</span>
-                        )}
-                        <button onClick={() => handleRemoveHoliday(h.date)}
-                          className="p-1.5 rounded-lg text-red-400 hover:bg-red-50 transition-colors">
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            )}
+                        <div className="w-48"><HolidayTypeSelect label={`Type of ${h.name}`} value={h.is_optional} onChange={v => handleHolidayType(h, v)} /></div>
+                        <button type="button" onClick={() => handleRemoveHoliday(h.date)} aria-label={`Delete ${h.name}`} title="Delete"
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"><Trash2 size={15} /></button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
           </div>
         )}
 
         {importModal && (
           <ImportHolidaysModal
             onClose={() => setImportModal(false)}
-            onSuccess={() => { setImportModal(false); load() }}
+            existing={policy?.holidays ?? []}
+            onSuccess={(done, year) => { if (done) setImportModal(false); if (year) setHolidayYear(year); load(true) }}
           />
         )}
 
