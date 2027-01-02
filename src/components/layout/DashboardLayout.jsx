@@ -248,12 +248,25 @@ export default function DashboardLayout() {
     );
   };
 
+  // Opens and closes the sidebar on large screens; phones have their own close button
+  const collapseButton = (
+    <button
+      type="button"
+      onClick={() => setCollapsed((c) => !c)}
+      aria-expanded={!collapsed}
+      aria-label={collapsed ? "Open sidebar" : "Close sidebar"}
+      title={collapsed ? "Open sidebar" : "Close sidebar"}
+      className="hidden lg:block flex-shrink-0 text-neutral hover:text-primary p-1.5 rounded-lg hover:bg-purple-50 transition-colors"
+    >
+      {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+    </button>
+  );
+
   const SidebarContent = ({ isCollapsed }) => (
     <div className="flex flex-col h-full font-poppins">
       {/* Logo */}
-      {/* Logo */}
       <div
-        className={`flex items-center border-b border-gray-100 ${isCollapsed ? "p-6 justify-center" : "p-6 gap-3"}`}
+        className={`flex items-center border-b border-gray-100 ${isCollapsed ? "p-6 justify-center" : "p-6 pr-4 justify-between gap-3"}`}
       >
         {isCollapsed ? (
           <img
@@ -268,6 +281,7 @@ export default function DashboardLayout() {
             className="h-8 object-contain"
           />
         )}
+        {!isCollapsed && collapseButton}
       </div>
 
       {/* User info */}
@@ -292,7 +306,8 @@ export default function DashboardLayout() {
       )}
 
       {isCollapsed && (
-        <div className="flex justify-center py-3 border-b border-gray-100">
+        <div className="flex flex-col items-center gap-3 py-3 border-b border-gray-100">
+          {collapseButton}
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-bold text-sm">
             {user?.name?.charAt(0)?.toUpperCase()}
           </div>
@@ -390,16 +405,6 @@ export default function DashboardLayout() {
               className="lg:hidden text-neutral hover:text-primary p-1.5 rounded-lg hover:bg-purple-50 transition-colors"
             >
               <Menu size={20} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCollapsed((c) => !c)}
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? "Open sidebar" : "Close sidebar"}
-              title={collapsed ? "Open sidebar" : "Close sidebar"}
-              className="hidden lg:block text-neutral hover:text-primary p-1.5 rounded-lg hover:bg-purple-50 transition-colors"
-            >
-              {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
             </button>
           </div>
 
