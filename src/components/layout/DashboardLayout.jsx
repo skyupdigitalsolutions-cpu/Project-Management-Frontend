@@ -264,24 +264,16 @@ export default function DashboardLayout() {
 
   const SidebarContent = ({ isCollapsed }) => (
     <div className="flex flex-col h-full font-poppins">
-      {/* Logo */}
-      <div
-        className={`flex items-center border-b border-gray-100 ${isCollapsed ? "p-6 justify-center" : "p-6 pr-4 justify-between gap-3"}`}
-      >
-        {isCollapsed ? (
-          <img
-            src="/images/skyup_logo1.svg"
-            alt="Logo"
-            className="w-15 h-8 object-contain"
-          />
-        ) : (
+      {/* Button and logo. The button stays in the same spot when the sidebar closes */}
+      <div className="flex items-center gap-2 h-20 flex-shrink-0 border-b border-gray-100 pl-6 lg:pl-4">
+        {collapseButton}
+        {!isCollapsed && (
           <img
             src="/images/skyup_logo.webp"
             alt="Logo"
             className="h-8 object-contain"
           />
         )}
-        {!isCollapsed && collapseButton}
       </div>
 
       {/* User info */}
@@ -307,7 +299,11 @@ export default function DashboardLayout() {
 
       {isCollapsed && (
         <div className="flex flex-col items-center gap-3 py-3 border-b border-gray-100">
-          {collapseButton}
+          <img
+            src="/images/skyup_logo1.svg"
+            alt="Logo"
+            className="w-10 h-8 object-contain"
+          />
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-bold text-sm">
             {user?.name?.charAt(0)?.toUpperCase()}
           </div>
