@@ -8,7 +8,7 @@ import {
   ChevronDown, ChevronUp, ClipboardList, AlertCircle,
   Calendar, Hash, Building2,
   CheckCircle2, Loader2,
-  Save, X, FileText, Upload, Zap,
+  Save, Zap,
   UserCheck, UserX, Shuffle, Info, BadgeAlert,
 } from 'lucide-react'
 import api from '../../api/axios'
@@ -16,6 +16,8 @@ import { useLiveUpdates, useLatestRequest } from '../../utils/liveUpdates'
 import { projectPeopleLabel } from '../../utils/projectPeople'
 import PeoplePicker from '../../components/common/PeoplePicker'
 import AssignmentsEditor from '../../components/common/AssignmentsEditor'
+import DocumentPicker from '../../components/common/DocumentPicker'
+import { uploadProjectDocuments } from '../../utils/projectDocuments'
 import {
   emptyTask, emptyAssignment, isBlankAssignment, checkAssignments, toAssignmentPayload,
 } from '../../utils/assignmentForm'
@@ -398,53 +400,8 @@ function WizardTabs({ steps, currentStep, onStepClick, completedSteps }) {
   )
 }
 
-// ─── Reference Document Upload ────────────────────────────────────────────────
-function ReferenceDocField({ docFile, setDocFile }) {
-  const fileRef = useRef(null)
-  return (
-    <div className="space-y-1.5">
-      <label className="flex items-center gap-1 text-xs font-medium text-gray-600">Reference Document <span className="text-gray-400 font-normal">(optional)</span></label>
-      <div onClick={() => fileRef.current?.click()} className="cursor-pointer rounded-xl border-2 border-dashed transition-all"
-        style={docFile ? { borderColor: 'rgba(59,130,246,0.4)', backgroundColor: 'rgba(59,130,246,0.04)' } : { borderColor: 'rgba(0,0,0,0.12)', backgroundColor: 'rgba(0,0,0,0.01)' }}>
-        {docFile ? (
-          <div className="flex items-center gap-3 px-4 py-3">
-            <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.2)' }}>
-              <FileText size={16} className="text-blue-500" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-800 truncate">{docFile.name}</p>
-              <p className="text-xs text-gray-400 mt-0.5">{(docFile.size / 1024).toFixed(0)} KB · Click to replace</p>
-            </div>
-            <button type="button" onClick={e => { e.stopPropagation(); setDocFile(null); if (fileRef.current) fileRef.current.value = '' }}
-              className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:text-red-500 transition-colors flex-shrink-0">
-              <X size={14} />
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-2 py-5 px-4 text-center">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'rgba(0,0,0,0.04)', border: '1px solid rgba(0,0,0,0.08)' }}>
-              <Upload size={16} className="text-gray-400" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">Click to upload reference document</p>
-              <p className="text-xs text-gray-400 mt-0.5">PDF, DOC, DOCX, TXT · Max 10 MB</p>
-            </div>
-          </div>
-        )}
-      </div>
-      <input ref={fileRef} type="file" accept=".pdf,.doc,.docx,.txt" className="hidden"
-        onChange={e => {
-          const f = e.target.files?.[0]; if (!f) return
-          if (f.size > 10 * 1024 * 1024) { toast.error('File must be under 10 MB'); return }
-          setDocFile(f)
-        }} />
-      <p className="text-xs text-gray-400">Employees will see a "View Reference Document" button on their tasks once uploaded.</p>
-    </div>
-  )
-}
-
 // ─── Step 1: Project Info ─────────────────────────────────────────────────────
-function ProjectInfoStep({ project, updateProject, people, docFile, setDocFile }) {
+function ProjectInfoStep({ project, updateProject, people, docFiles, setDocFiles }) {
   return (
     <SectionCard>
       <SectionHeader icon={Hash} title="Project Info" subtitle="Core details about this project" />
@@ -488,7 +445,7 @@ function ProjectInfoStep({ project, updateProject, people, docFile, setDocFile }
             </Select>
           </Field>
           <Field label="Supervisor" required>
-            <PeoplePicker multiple align="right" people={people} value={project.assignees}
+            <PeoplePicker multiple people={people} value={project.assignees}
               onChange={ids => updateProject('assignees', ids)} placeholder="Select supervisor" />
           </Field>
         </div>
@@ -501,7 +458,9 @@ function ProjectInfoStep({ project, updateProject, people, docFile, setDocFile }
           </Field>
         </div>
         <div className="pt-1 border-t border-gray-100">
-          <ReferenceDocField docFile={docFile} setDocFile={setDocFile} />
+          <p className="mb-1.5 text-xs font-medium text-gray-600">Reference Documents <span className="text-gray-400 font-normal">(optional)</span></p>
+          <DocumentPicker files={docFiles} onChange={setDocFiles} />
+          <p className="mt-1.5 text-xs text-gray-400">Employees can open these from their tasks.</p>
         </div>
       </div>
     </SectionCard>
@@ -1224,7 +1183,7 @@ function TeamAndTasksStep({
 }
 
 // ─── Step 4: Review ───────────────────────────────────────────────────────────
-function ReviewStep({ project, clientId, clients, assignments, assignMode, docFile, employees }) {
+function ReviewStep({ project, clientId, clients, assignments, assignMode, docFiles, employees }) {
   const totalTasks    = assignments.reduce((n, a) => n + a.tasks.length, 0)
   // SUBTASKS (disabled for now) — remove the // to bring them back
   // const totalSubs     = assignments.reduce((n, a) => n + a.tasks.reduce((m, t) => m + (t.subTasks?.length || 0), 0), 0)
@@ -1251,7 +1210,7 @@ function ReviewStep({ project, clientId, clients, assignments, assignMode, docFi
           <Row label="Start Date"  value={project.start_date} />
           <Row label="End Date"    value={project.end_date} />
           <Row label="Assign Mode" value={assignMode === 'auto_template' ? '⚡ Auto-Generate from Template' : '✋ Manual Assignment'} />
-          <Row label="Reference Doc" value={docFile ? `📎 ${docFile.name}` : null} />
+          <Row label="Documents" value={docFiles.map(f => f.name).join(', ')} />
         </div>
       </SectionCard>
 
@@ -1343,7 +1302,7 @@ export default function AdminProjects() {
   const [assignMode,     setAssignMode]     = useState('manual')
   const [assignments,    setAssignments]    = useState([emptyAssignment()])
   const [creating,       setCreating]       = useState(false)
-  const [docFile,        setDocFile]        = useState(null)
+  const [docFiles,       setDocFiles]       = useState([])
   const [selectedTeamIds, setSelectedTeamIds] = useState([])
 
   const searchRef = useRef(null)
@@ -1403,7 +1362,7 @@ export default function AdminProjects() {
   function openCreate() {
     setProject(emptyProject()); setClientId(''); setAssignments([emptyAssignment()])
     setFormMsg({ type: '', text: '' }); setAssignMode('manual'); setCurrentStep(1)
-    setCompletedSteps([]); setDocFile(null); setSelectedTeamIds([]); setView('create')
+    setCompletedSteps([]); setDocFiles([]); setSelectedTeamIds([]); setView('create')
   }
 
   const updateProject    = (f, v) => setProject(p => ({ ...p, [f]: v }))
@@ -1468,15 +1427,7 @@ export default function AdminProjects() {
       const res = await api.post('/assignments/wizard', payload)
       const createdProject = res.data.data?.project ?? res.data.data
 
-      if (docFile && createdProject?._id) {
-        const fd = new FormData()
-        fd.append('document', docFile)
-        await api.patch(
-          `/projects/${createdProject._id}/document`,
-          fd,
-          { headers: { 'Content-Type': 'multipart/form-data' } }
-        ).catch(() => toast.error('Project created, but document upload failed.'))
-      }
+      if (createdProject?._id) await uploadProjectDocuments(createdProject._id, docFiles)
 
       toast.success(res.data.message || 'Project created successfully!')
       setView('list')
@@ -1490,7 +1441,7 @@ export default function AdminProjects() {
 
   function renderStepContent() {
     switch (currentStep) {
-      case 1: return <ProjectInfoStep project={project} updateProject={updateProject} people={employees} docFile={docFile} setDocFile={setDocFile} />
+      case 1: return <ProjectInfoStep project={project} updateProject={updateProject} people={employees} docFiles={docFiles} setDocFiles={setDocFiles} />
       case 2: return <ClientStep clientId={clientId} setClientId={setClientId} clients={clients} clientsLoading={clientsLoading} />
       case 3: return (
         <TeamAndTasksStep
@@ -1504,7 +1455,7 @@ export default function AdminProjects() {
           selectedTeamIds={selectedTeamIds} setSelectedTeamIds={setSelectedTeamIds}
         />
       )
-      case 4: return <ReviewStep project={project} clientId={clientId} clients={clients} assignments={assignments} assignMode={assignMode} docFile={docFile} employees={employees} />
+      case 4: return <ReviewStep project={project} clientId={clientId} clients={clients} assignments={assignments} assignMode={assignMode} docFiles={docFiles} employees={employees} />
       default: return null
     }
   }

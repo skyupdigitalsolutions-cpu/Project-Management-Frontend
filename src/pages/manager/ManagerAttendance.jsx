@@ -419,7 +419,7 @@ function MyAttendanceTab() {
         <div className="px-6 py-4 border-b border-gray-100">
           <h3 className="text-sm font-semibold text-gray-800">My Attendance History</h3>
         </div>
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="w-full">
             <thead className="bg-gray-100/50">
               <tr>
@@ -605,7 +605,7 @@ function TeamAttendanceTab() {
         <button onClick={load} className="btn-secondary px-3"><RefreshCw size={15} /></button>
       </div>
       <div className="card !p-0 overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="w-full">
             <thead className="bg-gray-100/50">
               <tr>

@@ -13,7 +13,7 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../../api/axios'
-import { FormField, Modal, Spinner } from './UI'
+import { FormField, Modal } from './UI'
 import AssignmentFormModal from './AssignmentFormModal'
 import ProjectAssigneeSelect from './ProjectAssigneeSelect'
 import { statusLabel } from './TaskCardParts'
@@ -72,7 +72,7 @@ export default function TaskFormModal({ task, defaults = {}, lockProject = false
     try {
       if (task) await api.patch(`/tasks/${task._id}`, body)
       else      await api.post('/tasks', body)
-      toast.success(task ? 'Task updated' : 'Task created')
+      toast.success(task ? 'Task updated' : 'Task saved')
       onSaved()
     } catch (e) {
       toast.error(e.response?.data?.message || 'Failed to save the task')
@@ -88,7 +88,7 @@ export default function TaskFormModal({ task, defaults = {}, lockProject = false
         <>
           <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
           <button className="btn-primary" onClick={save} disabled={saving}>
-            {saving ? <Spinner size="sm" /> : task ? 'Save Changes' : 'Create Task'}
+            {saving ? 'Saving…' : 'Save'}
           </button>
         </>
       }

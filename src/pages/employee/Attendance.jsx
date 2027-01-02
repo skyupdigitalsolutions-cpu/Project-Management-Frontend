@@ -386,7 +386,7 @@ export default function EmployeeAttendance() {
             <div className="px-6 py-4 border-b border-gray-100">
               <h3 className="text-sm font-semibold text-gray-800">Attendance History</h3>
             </div>
-            <div className="overflow-x-auto">
+            <div className="table-scroll">
               <table className="w-full">
                 <thead className="bg-gray-50">
                   <tr>

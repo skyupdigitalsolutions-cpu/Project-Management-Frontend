@@ -71,9 +71,10 @@ export default function Select({ value, onChange, children, className = 'input',
       const below = window.innerHeight - r.bottom - GAP * 2
       const above = r.top - GAP * 2
       const up    = below < Math.min(MAX_HEIGHT, 220) && above > below
-      const width = Math.min(Math.max(r.width, 160), window.innerWidth - 16)
+      // Exactly as wide as the field; only small status pills get a wider list
+      const width = r.width < 120 ? 160 : r.width
       setPlace({
-        minWidth: width, maxWidth: Math.min(Math.max(width, 360), window.innerWidth - 16),
+        width,
         maxHeight: Math.min(MAX_HEIGHT, up ? above : below),
         left: r.left,
         ...(up ? { bottom: window.innerHeight - r.top + GAP } : { top: r.bottom + GAP }),
@@ -148,7 +149,7 @@ export default function Select({ value, onChange, children, className = 'input',
         <div
           ref={panel} onClick={e => e.stopPropagation()} onKeyDown={onKeyDown}
           style={place ?? { top: 0, left: 0, visibility: 'hidden' }}
-          className="fixed z-[1000] flex flex-col w-max overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg"
+          className="fixed z-[1000] flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg"
         >
           {searchable && (
             <div className="relative shrink-0 border-b border-gray-100">

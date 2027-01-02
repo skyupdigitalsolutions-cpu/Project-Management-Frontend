@@ -12,7 +12,7 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import api from '../../api/axios'
-import { FormField, Modal, Spinner } from './UI'
+import { FormField, Modal } from './UI'
 import Select from './Select'
 import { departmentOptions } from '../../utils/departments'
 
@@ -66,7 +66,7 @@ export default function AssignmentFormModal({ assignment, projectId = '', projec
         <>
           <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
           <button className="btn-primary" onClick={save} disabled={saving}>
-            {saving ? <Spinner size="sm" /> : assignment ? 'Save Changes' : 'Add Assignment'}
+            {saving ? 'Saving…' : assignment ? 'Save Changes' : 'Add Assignment'}
           </button>
         </>
       }

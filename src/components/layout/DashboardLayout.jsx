@@ -16,8 +16,8 @@ import {
   Video,
   ClipboardList,
   GitBranch,
-  ChevronLeft,
-  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   LayoutTemplate,
   MessageCircle,
   Mail,
@@ -356,16 +356,9 @@ export default function DashboardLayout() {
     <div className="flex h-screen overflow-hidden bg-gray-50 font-poppins">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col bg-white border-r border-gray-200 flex-shrink-0 shadow-sm transition-all duration-300 relative isolate ${collapsed ? "w-16" : "w-60"}`}
+        className={`hidden lg:flex flex-col bg-white border-r border-gray-200 flex-shrink-0 shadow-sm transition-all duration-300 ${collapsed ? "w-16" : "w-60"}`}
       >
         <SidebarContent isCollapsed={collapsed} />
-        {/* Collapse toggle */}
-        <button
-          onClick={() => setCollapsed((c) => !c)}
-          className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-white border border-gray-200 rounded-full flex items-center justify-center text-neutral hover:text-primary hover:border-primary transition-all duration-200 shadow-sm z-10"
-        >
-          {collapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
-        </button>
       </aside>
 
       {/* Mobile Sidebar */}
@@ -398,7 +391,16 @@ export default function DashboardLayout() {
             >
               <Menu size={20} />
             </button>
-            <div className="hidden lg:block" />
+            <button
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? "Open sidebar" : "Close sidebar"}
+              title={collapsed ? "Open sidebar" : "Close sidebar"}
+              className="hidden lg:block text-neutral hover:text-primary p-1.5 rounded-lg hover:bg-purple-50 transition-colors"
+            >
+              {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-3">

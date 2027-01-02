@@ -12,6 +12,7 @@ import {
   PageHeader, SelectInput,   Spinner, EmptyState, StatCard
 } from '../../components/common/UI'
 import { TaskTimeDetails, TaskActions } from '../../components/common/TaskTime'
+import { fileSize, openProjectDocument } from '../../utils/projectDocuments'
 import { isPastDue } from '../../utils/taskTime'
 import { TaskFacts, StatusPill, Priority, CardLink } from '../../components/common/TaskCardParts'
 
@@ -173,6 +174,7 @@ export default function EmployeeMyTasksEnhanced() {
   const [expanded,   setExpanded]   = useState(null)
   const [permModal,  setPermModal]  = useState(null)
   const [docLoading, setDocLoading] = useState(null)
+  const [docList,    setDocList]    = useState(null)   // { taskId, documents }
 
   // quiet = refresh in the background: no spinner, no error toast
   const newRequest = useLatestRequest()
@@ -196,15 +198,17 @@ export default function EmployeeMyTasksEnhanced() {
   const applyChange = (taskId, fields) =>
     setTasks(prev => prev.map(t => t._id === taskId ? { ...t, ...fields } : t))
 
-  const openDocument = async (taskId, projectId) => {
+  // One document opens directly; several are listed under the button
+  const openDocuments = async (taskId, projectId) => {
+    if (docList?.taskId === taskId) { setDocList(null); return }
     setDocLoading(taskId)
     try {
-      const { data } = await api.get(`/projects/${projectId}/document`, { responseType: 'blob' })
-      const url = URL.createObjectURL(data)
-      window.open(url, '_blank')
-      setTimeout(() => URL.revokeObjectURL(url), 10000)
+      const { data } = await api.get(`/projects/${projectId}/documents`)
+      if (data.data.length === 0) toast('No documents attached to this project')
+      else if (data.data.length === 1) await openProjectDocument(projectId, data.data[0])
+      else setDocList({ taskId, documents: data.data })
     } catch (e) {
-      toast.error(e.response?.data?.message || 'No document attached to this project')
+      toast.error(e.response?.data?.message || 'Failed to load the documents')
     } finally { setDocLoading(null) }
   }
 
@@ -378,15 +382,29 @@ export default function EmployeeMyTasksEnhanced() {
 
                     {project?._id && (
                       <button
-                        onClick={() => openDocument(t._id, project._id)}
+                        onClick={() => openDocuments(t._id, project._id)}
                         disabled={docLoading === t._id}
                         className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-neutral hover:text-primary hover:border-primary transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {docLoading === t._id
                           ? <><div className="w-3 h-3 border-2 border-neutral border-t-transparent rounded-full animate-spin" />Loading…</>
-                          : <><FileText size={12} />View Reference Document<ExternalLink size={11} /></>
+                          : <><FileText size={12} />View Reference Documents<ExternalLink size={11} /></>
                         }
                       </button>
+                    )}
+                    {docList?.taskId === t._id && (
+                      <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
+                        {docList.documents.map(d => (
+                          <li key={d._id}>
+                            <button type="button" onClick={() => openProjectDocument(project._id, d)}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-800 hover:text-primary">
+                              <FileText size={14} className="shrink-0 text-gray-400" />
+                              <span className="flex-1 min-w-0 truncate">{d.name}</span>
+                              <span className="shrink-0 text-xs text-gray-500">{fileSize(d.size)}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
                     )}
                   </div>
                 )}

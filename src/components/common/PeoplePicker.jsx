@@ -12,7 +12,7 @@ const GROUPS = [['manager', 'Managers'], ['employee', 'Employees']]
 
 export default function PeoplePicker({
   people = [], value, onChange, multiple = false,
-  placeholder = 'Select', className = '', align = 'left',
+  placeholder = 'Select', className = '',
 }) {
   const [open, setOpen]   = useState(false)
   const [query, setQuery] = useState('')
@@ -66,7 +66,7 @@ export default function PeoplePicker({
       )}
 
       {open && (
-        <div className={`absolute z-30 mt-1 w-full min-w-[280px] max-w-[85vw] bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden ${align === 'right' ? 'right-0' : 'left-0'}`}>
+        <div className="absolute inset-x-0 z-30 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
           <div className="relative border-b border-gray-100">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
@@ -90,8 +90,8 @@ export default function PeoplePicker({
                         className={`w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-gray-50 ${on ? 'bg-purple-50' : ''}`}
                       >
                         <span className="flex-1 min-w-0">
-                          <span className="block text-sm text-gray-800 truncate">{p.name}</span>
-                          {p.designation && <span className="block text-xs text-gray-500 truncate">{p.designation}</span>}
+                          <span className="block text-sm text-gray-800 break-words">{p.name}</span>
+                          {p.designation && <span className="block text-xs text-gray-500 break-words">{p.designation}</span>}
                         </span>
                         {on && <Check size={16} className="text-primary flex-shrink-0" />}
                       </button>

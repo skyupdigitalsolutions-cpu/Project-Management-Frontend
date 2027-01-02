@@ -99,6 +99,16 @@
     @apply text-xs font-semibold text-neutral uppercase tracking-wider px-4 py-3;
   }
 
+  /* Long tables scroll inside their card, so the column names stay in view */
+  .table-scroll {
+    overflow: auto;
+    max-height: calc(100vh - 9rem);
+  }
+  .table-scroll thead th {
+    @apply sticky top-0 z-10 bg-gray-50;
+    box-shadow: inset 0 -1px 0 #e5e7eb;
+  }
+
   .table-cell {
     @apply px-4 py-3.5 text-sm text-gray-600 border-t border-gray-100;
   }

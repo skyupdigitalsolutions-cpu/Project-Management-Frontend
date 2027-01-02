@@ -1,18 +1,19 @@
 /**
  * components/common/AssignmentsEditor.jsx
  * Add assignments and their tasks while creating or editing a project.
- * One card per assignment, one row per task; less used fields are behind
- * "More details". Form data and rules live in utils/assignmentForm.js.
+ * One card per assignment; its tasks are an accordion, and are added and
+ * edited in a popup (TaskDraftModal). Data and rules: utils/assignmentForm.js.
  */
 import { useState } from 'react'
-import { ChevronDown, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { format, parseISO } from 'date-fns'
+import { ChevronDown, Pencil, Plus, Trash2 } from 'lucide-react'
 import { emptyAssignment, emptyTask, assignmentDates, taskDate } from '../../utils/assignmentForm'
 import { departmentOptions } from '../../utils/departments'
 import { normDept } from '../../utils/projectTypeDepartments'
 import Select from './Select'
+import TaskDraftModal from './TaskDraftModal'
+import { Priority } from './TaskCardParts'
 
-const PRIORITIES = ['low', 'medium', 'high', 'critical']
-const ROW = 'grid grid-cols-2 md:grid-cols-[minmax(0,1fr)_165px_122px_140px_64px] gap-2 items-center'
 const ICON = 'p-1.5 rounded-lg text-gray-400 transition-colors'
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -23,80 +24,43 @@ const Field = ({ label, className = '', children }) => (
   </label>
 )
 
-function PersonSelect({ value, onChange, people, suggested, suggestedLabel, empty, label }) {
-  const first = new Set(suggested.map(p => p._id))
-  const rest  = people.filter(p => !first.has(p._id))
-  const options = (list) => list.map(p => (
-    <option key={p._id} value={p._id}>{p.name}{p.designation ? ` · ${p.designation}` : ''}</option>
-  ))
-  return (
-    <Select className="input" aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
-      <option value="">{empty}</option>
-      {first.size > 0
-        ? <><optgroup label={suggestedLabel}>{options(suggested)}</optgroup><optgroup label="Everyone else">{options(rest)}</optgroup></>
-        : options(rest)}
-    </Select>
-  )
-}
+const Detail = ({ label, children }) => (
+  <div>
+    <dt className="text-xs text-gray-500">{label}</dt>
+    <dd className="mt-0.5 text-sm text-gray-800 break-words">{children}</dd>
+  </div>
+)
 
-function TaskRow({ task, date, people, deptPeople, matchesRole, unassignedLabel, onChange, onRemove }) {
+function TaskItem({ task, date, person, onEdit, onRemove }) {
   const [open, setOpen] = useState(false)
-  const rolePeople = task.required_role && matchesRole
-    ? people.filter(p => matchesRole(p.designation, task.required_role)) : []
-
+  const day = date ? format(parseISO(date), 'd MMM yyyy') : 'No date'
   return (
-    <li className="py-2.5">
-      <div className={ROW}>
-        <input className="input col-span-2 md:col-span-1" aria-label="Task title" placeholder="Task title"
-          value={task.title} onChange={e => onChange({ title: e.target.value })} />
-        <PersonSelect
-          label="Assign to" value={task.assignee_id} onChange={v => onChange({ assignee_id: v })}
-          people={people} suggested={rolePeople.length ? rolePeople : deptPeople}
-          suggestedLabel={rolePeople.length ? 'Matching role' : 'This department'}
-          empty={unassignedLabel}
-        />
-        <Select className="input" aria-label="Priority" value={task.priority} onChange={e => onChange({ priority: e.target.value })}>
-          {PRIORITIES.map(p => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}
-        </Select>
-        <input className="input" type="date" aria-label="Tentative date" title="Tentative date"
-          value={date} onChange={e => onChange({ due_date: e.target.value })} />
-        <div className="flex justify-end">
-          <button type="button" aria-label="More details" title="More details" aria-expanded={open} onClick={() => setOpen(o => !o)}
-            className={`${ICON} hover:text-primary hover:bg-gray-100 ${open ? '!text-primary' : ''}`}><SlidersHorizontal size={15} /></button>
-          <button type="button" aria-label="Remove task" title="Remove task" onClick={onRemove}
-            className={`${ICON} hover:text-red-600 hover:bg-red-50`}><Trash2 size={15} /></button>
-        </div>
+    <li>
+      <div className="flex items-center gap-1 pr-2">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex flex-1 min-w-0 items-center gap-3 px-3 py-3 text-left">
+          <ChevronDown size={15} className={`shrink-0 text-gray-400 transition-transform ${open ? '' : '-rotate-90'}`} />
+          <span className="flex-1 min-w-0">
+            <span className={`block text-sm font-medium text-gray-900 ${open ? 'break-words' : 'truncate'}`}>{task.title}</span>
+            {!open && <span className="block mt-0.5 text-xs text-gray-500 truncate">{person} · {day}</span>}
+          </span>
+          {!open && <span className="shrink-0 text-xs text-gray-600"><Priority value={task.priority} /></span>}
+        </button>
+        <button type="button" onClick={onEdit} aria-label={`Edit ${task.title}`} title="Edit task"
+          className={`${ICON} hover:text-gray-700 hover:bg-gray-100`}><Pencil size={15} /></button>
+        <button type="button" onClick={onRemove} aria-label={`Remove ${task.title}`} title="Remove task"
+          className={`${ICON} hover:text-red-600 hover:bg-red-50`}><Trash2 size={15} /></button>
       </div>
-
       {open && (
-        <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg bg-gray-50 p-3">
-          <Field label="Description" className="sm:col-span-2">
-            <textarea className="input resize-none" rows={2} value={task.description} onChange={e => onChange({ description: e.target.value })} />
-          </Field>
-          <Field label="Required role">
-            <input className="input" placeholder="e.g. Frontend Developer" value={task.required_role} onChange={e => onChange({ required_role: e.target.value })} />
-          </Field>
-          <Field label="Estimated hours">
-            <input className="input" type="number" min="0" value={task.estimated_hours} onChange={e => onChange({ estimated_hours: e.target.value })} />
-          </Field>
-          <label className="sm:col-span-2 flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-            <input type="checkbox" className="w-4 h-4 accent-blue-500" checked={task.requires_permission}
-              onChange={e => onChange({ requires_permission: e.target.checked })} />
-            Needs admin approval before it can start
-          </label>
-          {task.requires_permission && (
-            <Field label="What needs approval?" className="sm:col-span-2">
-              <input className="input" value={task.permission_description} onChange={e => onChange({ permission_description: e.target.value })} />
-            </Field>
-          )}
-        </div>
+        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3 border-t border-gray-100 bg-gray-50 px-4 py-3 sm:pl-10">
+          <Detail label="Assigned to">{person}</Detail>
+          <Detail label="Priority"><Priority value={task.priority} /></Detail>
+          <Detail label="Tentative date">{day}</Detail>
+          <Detail label="Required role">{task.required_role || '—'}</Detail>
+          <Detail label="Estimated hours">{task.estimated_hours || '—'}</Detail>
+          <Detail label="Admin approval">{task.requires_permission ? task.permission_description || 'Needed' : 'Not needed'}</Detail>
+          <div className="col-span-2 sm:col-span-3"><Detail label="Description"><span className="whitespace-pre-wrap">{task.description || '—'}</span></Detail></div>
+        </dl>
       )}
-
-      {/* SUBTASKS (disabled for now) — only assignments and tasks are used.
-          To bring them back: add subTasks to emptyTask() in utils/assignmentForm.js,
-          list them here, and turn on the routes in backend routes/Taskroutes.js.
-      <SubTaskList subTasks={task.subTasks} onChange={subTasks => onChange({ subTasks })} />
-      */}
     </li>
   )
 }
@@ -104,9 +68,17 @@ function TaskRow({ task, date, people, deptPeople, matchesRole, unassignedLabel,
 function AssignmentCard({ item, index, project, people, matchesRole, unassignedLabel, onChange, onRemove }) {
   const [open, setOpen] = useState(true)
   const [more, setMore] = useState(false)
+  const [editing, setEditing] = useState(null)   // task open in the popup
   const dates      = assignmentDates(item, project)
   const deptPeople = item.department ? people.filter(p => normDept(p.department) === normDept(item.department)) : []
   const setTasks   = (tasks) => onChange({ tasks })
+  const isNew      = editing && !item.tasks.some(t => t.id === editing.id)
+  const personName = (id) => people.find(p => p._id === id)?.name ?? unassignedLabel
+
+  const saveTask = (task) => {
+    setTasks(isNew ? [...item.tasks, task] : item.tasks.map(t => t.id === task.id ? task : t))
+    setEditing(null)
+  }
 
   return (
     <section className="rounded-xl border border-gray-200 bg-white">
@@ -155,25 +127,35 @@ function AssignmentCard({ item, index, project, people, matchesRole, unassignedL
           </button>
 
           <div>
-            <div className={`${ROW} !hidden md:!grid pb-1.5 border-b border-gray-200 text-xs font-medium text-gray-500`}>
-              <span>Task *</span><span>Assign to</span><span>Priority</span><span>Tentative date</span><span />
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h3 className="text-xs font-medium text-gray-600">Tasks</h3>
+              <button type="button" onClick={() => setEditing(emptyTask())}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+                <Plus size={14} /> Add Task
+              </button>
             </div>
-            <ul className="divide-y divide-gray-100">
-              {item.tasks.map((task, i) => (
-                <TaskRow
-                  key={task.id} task={task} date={taskDate(task, item, project)}
-                  people={people} deptPeople={deptPeople} matchesRole={matchesRole} unassignedLabel={unassignedLabel}
-                  onChange={patch => setTasks(item.tasks.map((t, ti) => ti === i ? { ...t, ...patch } : t))}
-                  onRemove={() => setTasks(item.tasks.filter((_, ti) => ti !== i))}
-                />
-              ))}
-            </ul>
-            <button type="button" onClick={() => setTasks([...item.tasks, emptyTask()])}
-              className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-              <Plus size={14} /> Add task
-            </button>
+            {item.tasks.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-gray-300 py-5 text-center text-sm text-gray-500">No tasks yet</p>
+            ) : (
+              <ul className="overflow-hidden rounded-lg border border-gray-200 divide-y divide-gray-100">
+                {item.tasks.map(task => (
+                  <TaskItem
+                    key={task.id} task={task} date={taskDate(task, item, project)} person={personName(task.assignee_id)}
+                    onEdit={() => setEditing(task)} onRemove={() => setTasks(item.tasks.filter(t => t.id !== task.id))}
+                  />
+                ))}
+              </ul>
+            )}
           </div>
         </div>
+      )}
+
+      {editing && (
+        <TaskDraftModal
+          task={editing} isNew={isNew} date={taskDate(editing, item, project)}
+          people={people} deptPeople={deptPeople} matchesRole={matchesRole} unassignedLabel={unassignedLabel}
+          onClose={() => setEditing(null)} onSave={saveTask}
+        />
       )}
     </section>
   )

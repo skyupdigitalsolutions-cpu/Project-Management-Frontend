@@ -664,7 +664,7 @@ function AttendanceTab() {
 
       {/* Table */}
       <div className="card !p-0 overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
@@ -1083,7 +1083,7 @@ function WfhRequestsTab({ onCountChange }) {
       </div>
 
       <div className="card !p-0 overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
@@ -1649,7 +1649,7 @@ function FingerprintSetupTab() {
           <input className="input w-52" placeholder="Search name or dept..."
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
@@ -1787,7 +1787,7 @@ function LeaveApprovalTab({ onCountChange }) {
       </div>
 
       <div className="card !p-0 overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>

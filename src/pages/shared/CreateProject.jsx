@@ -17,6 +17,8 @@ import {
 } from 'lucide-react'
 import { FormField, Spinner } from '../../components/common/UI'
 import PeoplePicker from '../../components/common/PeoplePicker'
+import DocumentPicker from '../../components/common/DocumentPicker'
+import { uploadProjectDocuments } from '../../utils/projectDocuments'
 import AssignmentsEditor from '../../components/common/AssignmentsEditor'
 import { emptyAssignment, isBlankAssignment, checkAssignments, toAssignmentPayload } from '../../utils/assignmentForm'
 import { projectPeople } from '../../utils/projectPeople'
@@ -150,7 +152,7 @@ export default function CreateProject({ editMode = false }) {
   const [submitting,  setSubmitting]  = useState(false)
   const [plan,        setPlan]        = useState(null)
   const [planLoading, setPlanLoading] = useState(false)
-  const [docFile,     setDocFile]     = useState(null)
+  const [docFiles,    setDocFiles]    = useState([])
   const [loadingEdit, setLoadingEdit] = useState(editMode)
 
   // Load managers, employees, clients
@@ -253,14 +255,9 @@ export default function CreateProject({ editMode = false }) {
     try {
       let projectRes
       if (editMode && id) {
-        // This route reads JSON; the document has its own upload route
+        // This route reads JSON; documents have their own upload route
         projectRes = await api.patch(`/projects/${id}`, { ...projectData, client_id: clientId })
-        if (docFile) {
-          const doc = new FormData()
-          doc.append('document', docFile)
-          await api.patch(`/projects/${id}/document`, doc, { headers: { 'Content-Type': 'multipart/form-data' } })
-            .catch(() => toast.error('Project saved, but the document upload failed.'))
-        }
+        await uploadProjectDocuments(id, docFiles)
       } else {
         const form = new FormData()
         Object.entries(projectData).forEach(([k, v]) => {
@@ -268,8 +265,11 @@ export default function CreateProject({ editMode = false }) {
           else form.append(k, v)
         })
         form.append('client_id', clientId)
-        if (docFile) form.append('document', docFile)
+        // The first document goes with the project (tasks are read from it), the rest after it
+        const [firstDoc, ...moreDocs] = docFiles
+        if (firstDoc) form.append('document', firstDoc)
         projectRes = await api.post('/projects', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+        await uploadProjectDocuments(projectRes.data.data._id, moreDocs)
       }
 
       const project = projectRes.data.data
@@ -405,13 +405,9 @@ export default function CreateProject({ editMode = false }) {
             )}
 
             {/* Document upload */}
-            <FormField label="Project Document (optional)">
-              <input type="file" accept=".pdf,.doc,.docx"
-                onChange={e => setDocFile(e.target.files?.[0] ?? null)}
-                className="input text-sm file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-primary/10 file:text-primary" />
-              {docFile && (
-                <p className="text-xs text-gray-400 mt-1">{docFile.name} · {(docFile.size / 1024).toFixed(0)} KB</p>
-              )}
+            <FormField label="Reference Documents (optional)">
+              {editMode && <p className="mb-2 text-xs text-gray-500">New files are added to the project. Open the project page to see or delete the current ones.</p>}
+              <DocumentPicker files={docFiles} onChange={setDocFiles} />
             </FormField>
           </div>
         )}

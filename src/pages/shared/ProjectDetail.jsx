@@ -7,11 +7,12 @@ import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import ExcelUpload    from '../../components/excel/ExcelUpload'
 import ProjectAssignments from '../../components/common/ProjectAssignments'
+import ProjectDocuments from '../../components/common/ProjectDocuments'
 import { projectPeople } from '../../utils/projectPeople'
 import {
   ArrowLeft, Users, Building2,
-  Mail, Phone, Globe, DollarSign, Check,
-  FileText, Edit, Upload, Download, Briefcase,
+  Mail, Phone, Globe, DollarSign,
+  FileText, Edit, Briefcase,
 } from 'lucide-react'
 import { StatusBadge, PriorityBadge, Spinner } from '../../components/common/UI'
 
@@ -23,10 +24,7 @@ export default function ProjectDetail() {
   const [project,       setProject]       = useState(null)
   const [counts,        setCounts]        = useState({ assignments: 0, tasks: 0 })
   const [loading,       setLoading]       = useState(true)
-  const [docUploading,  setDocUploading]  = useState(false)
-  const [docDownloading,setDocDownloading]= useState(false)
   const [taskRefreshKey,setTaskRefreshKey]= useState(0)
-  const fileInputRef = useRef(null)
   const currentId = useRef(id)
   currentId.current = id
 
@@ -50,44 +48,6 @@ export default function ProjectDetail() {
     if (p.data.data?._id !== currentId.current) return   // moved to another project meanwhile
     setProject(p.data.data)
   })
-
-  const handleDocUpload = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    setDocUploading(true)
-    try {
-      const form = new FormData()
-      form.append('document', file)
-      const { data } = await api.patch(`/projects/${id}/document`, form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
-      setProject(prev => ({
-        ...prev,
-        document_path:          data.data.document_path,
-        extracted_deliverables: data.data.extracted_deliverables,
-      }))
-      toast.success('Document uploaded successfully')
-    } catch (e) {
-      toast.error(e.response?.data?.message || 'Upload failed')
-    } finally {
-      setDocUploading(false)
-      if (fileInputRef.current) fileInputRef.current.value = ''
-    }
-  }
-
-  const handleDocView = async () => {
-    setDocDownloading(true)
-    try {
-      const { data } = await api.get(`/projects/${id}/document`, { responseType: 'blob' })
-      const url = URL.createObjectURL(data)
-      window.open(url, '_blank')
-      setTimeout(() => URL.revokeObjectURL(url), 10000)
-    } catch (e) {
-      toast.error(e.response?.data?.message || 'No document attached')
-    } finally {
-      setDocDownloading(false)
-    }
-  }
 
   if (loading) return (
     <div className="flex items-center justify-center h-64"><Spinner size="lg" /></div>
@@ -176,71 +136,9 @@ export default function ProjectDetail() {
         reloadKey={taskRefreshKey} onCount={setCounts}
       />
 
-      {/* ── Reference Document (admin / manager only) ── */}
+      {/* ── Reference documents (admin / manager only) ── */}
       {(role === 'admin' || role === 'manager') && (
-        <div className="card">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
-              <FileText size={16} className="text-primary" /> Reference Document
-            </h3>
-            <div className="flex items-center gap-2">
-              {project.document_path && (
-                <button onClick={handleDocView} disabled={docDownloading}
-                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-all hover:opacity-80 disabled:opacity-50"
-                  style={{ backgroundColor: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.3)', color: '#a5b4fc' }}>
-                  {docDownloading
-                    ? <><div className="w-3 h-3 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" /> Opening…</>
-                    : <><Download size={12} /> View Document</>}
-                </button>
-              )}
-              <button onClick={() => fileInputRef.current?.click()} disabled={docUploading}
-                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-all hover:opacity-80 disabled:opacity-50"
-                style={{ backgroundColor: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.3)', color: '#34d399' }}>
-                {docUploading
-                  ? <><div className="w-3 h-3 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" /> Uploading…</>
-                  : <><Upload size={12} /> {project.document_path ? 'Replace' : 'Upload'} Document</>}
-              </button>
-              <input ref={fileInputRef} type="file" accept=".pdf,.doc,.docx,.txt" className="hidden" onChange={handleDocUpload} />
-            </div>
-          </div>
-
-          {project.document_path ? (
-            <div className="rounded-xl px-4 py-3 flex items-center gap-3"
-              style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
-              <FileText size={16} className="text-indigo-400 flex-shrink-0" />
-              <div>
-                <p className="text-sm text-gray-800 font-medium">Document attached</p>
-                <p className="text-xs text-neutral mt-0.5">
-                  Click "View Document" to open · Employees see a "View Reference Document" button on their tasks
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-xl px-4 py-3 flex items-center gap-3 border border-dashed border-gray-200">
-              <Upload size={16} className="text-neutral flex-shrink-0" />
-              <div>
-                <p className="text-sm text-neutral">No document attached yet</p>
-                <p className="text-xs text-neutral mt-0.5">
-                  Upload a PDF, DOCX, or TXT — employees will see a "View Reference Document" button on their tasks
-                </p>
-              </div>
-            </div>
-          )}
-
-          {project.extracted_deliverables?.length > 0 && (
-            <div className="mt-4 pt-4 border-t border-gray-100">
-              <p className="text-xs text-neutral uppercase tracking-wider font-semibold mb-2">Extracted Deliverables</p>
-              <ul className="space-y-1">
-                {project.extracted_deliverables.map((d, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-gray-600">
-                    <span className="text-emerald-400 flex-shrink-0 mt-0.5"><Check size={14} /></span>
-                    <span>{d}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
+        <ProjectDocuments project={project} onChange={changes => setProject(p => ({ ...p, ...changes }))} />
       )}
 
       {/* Excel upload — imported tasks appear under "Excel import" above */}

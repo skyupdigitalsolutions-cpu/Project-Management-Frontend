@@ -19,7 +19,7 @@ export const emptyTask = () => ({
 export const emptyAssignment = () => ({
   id: uid(), department: '', title: '', description: '',
   start_date: '', end_date: '', estimated_hours: '',
-  tasks: [emptyTask()],
+  tasks: [],
 })
 
 export const assignmentDates = (a, project) => ({
